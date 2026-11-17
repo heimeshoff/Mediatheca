@@ -1,7 +1,7 @@
 ---
 id: games-cfpnt
 title: Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session
-status: todo
+status: doing
 type: bug
 context: games
 created: 2026-11-17
