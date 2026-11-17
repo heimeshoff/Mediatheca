@@ -1,7 +1,7 @@
 ---
 id: games-cfpnt
 title: Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session
-status: doing
+status: done
 type: bug
 context: games
 created: 2026-11-17
@@ -52,3 +52,9 @@ Client-only. No server, API or event changes.
   only be set by Steam sync today. Logging years of play for a non-Steam game needs
   a separate feature (a manual "set prior playtime" action). It is out of scope
   here and not yet captured.
+
+## Outcome
+
+Removed the `isCardVisible` gate in `src/Client/Pages/GameDetail/Views.fs` so the Play History card always renders. When `model.PlaySessions` is empty and the edit state is not `Adding`, the card body shows a muted italic "No play sessions yet" line (same styling as the HLTB empty states); the header "+" button (`Add_session_clicked`) opens the existing inline draft editor, which replaces the empty-state line while adding. Saving still goes through the existing `addManualPlaySession` flow; games with sessions render as before. Client-only change.
+
+Verification: `dotnet build src/Client/Client.fsproj` (the typecheck step of `npm run build`) succeeded. `vite build` and `vitest` cannot run directly in a path containing `&` (npm .cmd shims and vite-plugin-fable's `spawn(..., {shell:true})` break on it); the verifier ran both from an `&`-free junction mirror — vite build exited 0, vitest 22 files / 156 tests passing. No view-level test infra exists, so no tests were added.

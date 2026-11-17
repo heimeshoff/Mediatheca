@@ -5,6 +5,19 @@ Newest entries on top.
 
 ---
 
+## 2026-11-17 13:47 -- Task verified and completed: games-cfpnt - Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session
+
+**Type:** Work / Task completion
+**Task:** games-cfpnt - Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session
+**Summary:** Play History card always renders on the game detail page, with a No play sessions yet empty state so the + can log the first manual session
+**Duration:** 7m28s
+**Verification:** PASS (iteration 1)
+**Files changed:** 1
+**Tests added:** 0
+**ADRs written:** none
+
+---
+
 ## 2026-11-17 13:40 -- Batch started: [games-cfpnt]
 
 **Type:** Work / Batch start

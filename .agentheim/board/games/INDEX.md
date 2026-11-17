@@ -12,8 +12,8 @@ research touching this BC, and concept synthesis pages.
 <!-- task-counts:start -->
 - **Backlog:** 0
 - **Todo:** 0
-- **Doing:** 1
-- **Done:** 24
+- **Doing:** 0
+- **Done:** 25
 <!-- task-counts:end -->
 
 ### Todo
@@ -22,12 +22,12 @@ research touching this BC, and concept synthesis pages.
 
 ### Doing
 <!-- doing-list:start -->
-- **games-cfpnt** — Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session (bug) — `doing/games-cfpnt-always-show-play-history-card.md`
 <!-- no tasks in doing -->
 <!-- doing-list:end -->
 
 ### Done (most recent first; older entries kept for prior-art search)
 <!-- done-list:start -->
+- **games-cfpnt** — Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session (bug) — `done/games-cfpnt-always-show-play-history-card.md`
 - **games-ff2bb** — Add from IGDB — a not-owned IGDB similar-games entry without a Steam appId gets a primary "Add to library" action that creates the game from IGDB data (name, year, genres, summary, cover, backdrop) with IgdbId as its external id; "Find in RAWG" stays as a secondary action (feature) — `done/games-ff2bb-add-game-from-igdb.md`
 - **games-wn573** — Similar games rail — a not-owned IGDB entry without a Steam appId opens a preview with "Find in RAWG", which opens the game search modal with the name filled in; IGDB entries show their IGDB cover (feature) — `done/games-wn573-similar-games-find-in-rawg-preview.md`
 - **games-h4xqd** — Game detail page — a Similar games poster rail under Overview; games already in the library and games not yet owned look different, and a game not yet owned opens a preview with an Add to library button (feature) — `done/games-h4xqd-similar-games-rail-on-game-detail.md`
