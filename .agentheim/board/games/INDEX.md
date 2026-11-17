@@ -11,13 +11,14 @@ research touching this BC, and concept synthesis pages.
 
 <!-- task-counts:start -->
 - **Backlog:** 0
-- **Todo:** 0
+- **Todo:** 1
 - **Doing:** 0
 - **Done:** 24
 <!-- task-counts:end -->
 
 ### Todo
 <!-- todo-list:start -->
+- **games-cfpnt** — Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session (bug) — `todo/games-cfpnt-always-show-play-history-card.md`
 <!-- todo-list:end -->
 
 ### Doing

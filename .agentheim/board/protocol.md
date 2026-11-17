@@ -6,6 +6,73 @@ Newest entries on top.
 ---
 
 ## 2026-12-17 14:13 -- Work session ended
+## 2026-11-17 13:38 -- Modeling / Captured: games-cfpnt - Game detail page — always show the Play History card, with an empty state when a game has no play sessions, so its "+" can log the first manual session
+
+**Type:** Modeling / Capture
+**BC:** games
+**Filed to:** todo
+**Summary:** Always render the Play History card on the game detail page with an empty state, so the + button can log the first manual session for untracked (non-Steam/RomM) games like WoW. Client-only.
+
+---
+
+## 2026-09-28 16:20 -- Modeling / Dismissed: integration-f8ncw
+
+**Type:** Modeling / Dismiss
+**Dismissed:**
+- integration-f8ncw - RomM Play boots the game directly — the game page's Play button starts EmulatorJS via RomM's console-mode route and resumes the rom's newest save state, instead of landing on RomM's pre-game setup screen (integration)
+
+---
+
+## 2026-09-28 16:20 -- Task bounced: integration-f8ncw - RomM Play boots the game directly — the game page's Play button starts EmulatorJS via RomM's console-mode route and resumes the rom's newest save state, instead of landing on RomM's pre-game setup screen
+
+**Type:** Work / Task bounced
+**BC:** integration
+**From → To:** doing → backlog
+**Reason:** Feature reverted on main (fc8a8f7); task is being deleted at the builder's request.
+
+---
+
+## 2026-09-28 15:25 -- Task verified and completed: series-q7vhm - Series detail Next Up card — the "Next episode airs …" line names the episode that airs; when it isn't the Next Up episode shown above it (or the series is caught up), the line spells out its season and episode number
+
+**Type:** Work / Task completion
+**Task:** series-q7vhm - Series detail Next Up card — the "Next episode airs …" line names the episode that airs; when it isn't the Next Up episode shown above it (or the series is caught up), the line spells out its season and episode number
+**Summary:** Series detail Next Up card's air-date line names the airing episode — 'Airs <date>' when it is the Next Up episode shown above, 'Season N, Episode M airs <date>' when it differs or the series is caught up, generic wording when no cached episode matches
+**Duration:** 9m
+**Verification:** PASS (iteration 1)
+**Result source:** sidecar · layout both+sentinel · sidecar present
+**Files changed:** 3
+**Tests added:** 5
+**ADRs written:** none
+
+---
+
+## 2026-09-28 15:17 -- Batch started: [integration-f8ncw, series-q7vhm]
+
+**Type:** Work / Batch start
+**Tasks:** integration-f8ncw - RomM Play boots the game directly — the game page's Play button starts EmulatorJS via RomM's console-mode route and resumes the rom's newest save state, instead of landing on RomM's pre-game setup screen, series-q7vhm - Series detail Next Up card — the "Next episode airs …" line names the episode that airs; when it isn't the Next Up episode shown above it (or the series is caught up), the line spells out its season and episode number
+**Parallel:** yes (2 workers — the whole ready set; different BCs, no shared source files: integration-f8ncw is server-side RomM adapter + redirect route, series-q7vhm is client-only NextUpCard.fs)
+
+---
+
+## 2026-09-28 15:11 -- Modeling / Captured: series-q7vhm - Series detail Next Up card — the "Next episode airs …" line names the episode that airs; when it isn't the Next Up episode shown above it (or the series is caught up), the line spells out its season and episode number
+
+**Type:** Modeling / Capture
+**BC:** series
+**Filed to:** todo
+**Summary:** The Next Up card's air-date line names the episode that airs: 'Airs <date>' when it is the Next Up episode shown above, 'Season N, Episode M airs <date>' when it differs or the series is caught up. Client-only; derived from Seasons by matching NextEpisodeAirDate.
+
+---
+
+## 2026-09-28 15:02 -- Modeling / Captured: integration-f8ncw - RomM Play boots the game directly — the game page's Play button starts EmulatorJS via RomM's console-mode route and resumes the rom's newest save state, instead of landing on RomM's pre-game setup screen
+
+**Type:** Modeling / Capture
+**BC:** integration
+**Filed to:** todo
+**Summary:** RomM's /rom/{id}/ejs player always shows a pre-game setup screen; the Play button will route through a Mediatheca redirect endpoint to RomM's console-mode /console/rom/{id}/play route, which boots immediately, passing ?state= for the rom's newest save state (fresh boot fallback). Ruffle/js-dos/PICO-8 keep their routes.
+
+---
+
+## 2026-09-28 13:21 -- Work session ended
 
 **Type:** Work / Session end
 **Duration:** 10m
