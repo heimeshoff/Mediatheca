@@ -5,6 +5,25 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 19:46 -- Modeling / Refined: integration-g9wtb - IGDB as a second similar-games source
+
+**Type:** Modeling / Refine
+**BC:** integration
+**Status after:** backlog
+**Summary:** Marco decided: spike first (dismiss if lists are poor); RomM igdb_id or name+year resolution, ambiguous match shows nothing; new IgdbId external id on Game for exact in-library matching; not-owned non-Steam entries get a Find in RAWG button; SimilarGame.SteamAppId becomes optional. Draft acceptance criteria written; stays in backlog behind the spike.
+**Split into:** integration-c115e (spike, todo)
+
+---
+
+## 2026-12-04 19:46 -- Modeling / Captured: integration-c115e - Spike — use live IGDB calls with Marco's Twitch credentials to check how good IGDB's similar_games lists are for about 5 of his retro games, whether RomM exposes the IGDB id it matched, and the working external_games query for Steam ids. The result decides whether integration-g9wtb is built or dismissed.
+
+**Type:** Modeling / Capture
+**BC:** integration
+**Filed to:** todo
+**Summary:** Spike split out of integration-g9wtb refinement: live IGDB probes (list quality, RomM igdb_id, external_games Steam query, name+year search) decide build vs dismiss.
+
+---
+
 ## 2026-12-04 13:38 -- Work session ended
 
 **Type:** Work / Session end

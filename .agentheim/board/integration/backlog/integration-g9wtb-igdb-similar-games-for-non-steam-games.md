@@ -6,7 +6,7 @@ type: feature
 context: integration
 created: 2026-12-04
 completed:
-depends_on: [games-s7m2k]
+depends_on: [games-s7m2k, integration-c115e]
 blocks: []
 tags: [similar-games, igdb, settings, game-detail]
 related_adrs: [0043]
@@ -24,17 +24,26 @@ A new IGDB adapter in Integration and a Settings card for its credential, feedin
 - **Lookup:** resolve the library game to an IGDB game id, read its `similar_games`, expand those ids to name, cover and release year, and map each to a Steam appId where IGDB knows one (`external_games`).
 - **Serving:** Steam stays the source for games with a Steam appId; IGDB is used only for games without one.
 
+### Decisions (refinement 2026-12-04, Marco)
+1. **Spike first.** integration-c115e checks list quality, RomM id exposure and the `external_games` query with live calls. If its recommendation is *dismiss*, this task is dismissed, not built.
+2. **Resolving a library game to an IGDB id:** RomM games use the IGDB id RomM matched (if the spike confirms RomM exposes it). RAWG-only games use an IGDB name + release-year search. **An ambiguous or missing match shows nothing** — no rail and no picker, so a wrong list can never appear.
+3. **A stored IGDB id on the Game.** A new external id `IgdbId` on the Game (Games BC, beside `RawgId` / `SteamAppId` / `RommRomId`) is set from RomM's id or the first successful resolution. It is the key for in-library matching of IGDB entries (exact match, never by name) and saves resolving the same game again.
+4. **Not-owned IGDB entries without a Steam appId:** the preview shows **"Find in RAWG"**, which opens the existing game search modal with the name filled in. Marco picks the match. There is no direct add for these entries. Entries that *do* have a Steam appId keep games-h4xqd's "Add to library" via `addGameFromSteam`.
+5. **Contract change:** `SimilarGame.SteamAppId` (today a non-optional `int`) becomes optional and gains an `IgdbId: int option`. `SimilarGameSource` gains `Igdb`.
+
 ## Acceptance criteria
-Not yet written — the open questions below decide them.
+Draft — finalised after integration-c115e reports, when this task is split.
+- [ ] With no IGDB credential stored, a non-Steam game's detail page behaves exactly as today (no rail, no IGDB call), proven by a server test.
+- [ ] Settings stores the Twitch client id + secret, and "Test connection" reports success or a named failure. The adapter renews an expired token once and retries.
+- [ ] A RomM-linked game with an IGDB id gets its similar games from IGDB, cached in the games-s7m2k cache with `source = Igdb` for the ADR-0043 TTL.
+- [ ] A RAWG-only game whose name + year search yields exactly one IGDB hit gets a list and has `IgdbId` stored. An ambiguous or empty search yields no list and stores nothing (test both).
+- [ ] A Steam-linked game never calls IGDB.
+- [ ] IGDB entries are marked in-library by `IgdbId` or `SteamAppId` match at read time.
+- [ ] A not-owned entry with a Steam appId offers "Add to library". One without offers "Find in RAWG", which opens the search modal with the name filled in.
+- [ ] Adapter requests stay within IGDB's documented rate limit (adapter-owned throttle, like integration-w7ktb's Steam throttle).
 
 ## Notes
-**Open questions — to settle in refinement, most need a live IGDB call with Marco's Twitch credentials:**
-1. **Resolving a library game to an IGDB id.** For RomM games: does RomM's rom API expose the `igdb_id` it matched the ROM with (RomM's default metadata priority puts IGDB first)? If so, RomM games resolve exactly, with no name matching. For RAWG-only games: IGDB has no RAWG id, so this is a name + release-year search — how reliable is it, and what happens on an ambiguous or missing match (show nothing, or let the user pick)?
-2. **Importing a similar game that has no Steam appId.** games-h4xqd's "Add to library" goes through `addGameFromSteam`. An IGDB-only result (most retro titles) has no appId; the only existing import path is a RAWG name search. Is that acceptable, should the preview offer "search RAWG for this" instead of a direct add, or does such an entry get a preview without an add button?
-3. **In-library matching for entries without a Steam appId.** games-s7m2k matches on Steam appId only. IGDB entries need a second key — an IGDB id stored on the library game (a new external id, like `RommRomId`?) or name matching.
-4. **Current `external_games` filter syntax.** The `category` field is deprecated in favour of `external_game_source`; the exact query for "Steam uid of these IGDB games" is unverified.
-5. **Quality.** How `similar_games` is computed is undocumented. Worth eyeballing the lists for a handful of Marco's retro games before building the whole path — if they are poor, this task should be dismissed rather than built.
-
-- Research: `.agentheim/knowledge/research/similar-games-data-sources-2026-12-04.md`, section 3. IGDB limits as documented: 4 requests/second, free for non-commercial use under the Twitch Developer Service Agreement. The reviewer could only confirm these against an old indexed copy of the IGDB docs — re-check the live page.
-- Likely splits once the questions are answered: Settings card + token handling; the adapter and cache write; the import path for non-Steam results.
-- Frontend parts (Settings card, any preview change) depend on `design-system-001`.
+- **Likely split after the spike:** (a) Settings card + Twitch token handling; (b) adapter, `IgdbId` on Game, resolution and cache write; (c) the "Find in RAWG" preview path in the rail (frontend).
+- Frontend parts (Settings card, preview change) depend on `design-system-001`.
+- `IgdbId` belongs to the Games BC's Game aggregate (a new event, or an extension of the existing external-id events). Model it there when splitting.
+- Research: `.agentheim/knowledge/research/similar-games-data-sources-2026-12-04.md`, section 3. IGDB limits as documented: 4 requests/second, free for non-commercial use under the Twitch Developer Service Agreement. The spike re-checks the live page.
