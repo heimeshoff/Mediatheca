@@ -1,6 +1,7 @@
 module Mediatheca.Client.DesignSystem
 
 open Feliz
+open Feliz.DaisyUI
 
 // Design system composition helpers.
 // Components should use these instead of hardcoding class strings.
@@ -135,6 +136,24 @@ let posterImageContain = posterImage + " poster-image--contain"
 
 /// Poster shine overlay
 let posterShine = "poster-shine"
+
+/// "Not in library" poster treatment (games-h4xqd): the cover is dimmed and
+/// desaturated (add alongside `posterImage`) and the frame gets a dashed
+/// ring, so a candidate you don't own reads differently from a library game
+/// at a glance, before the marker text is read.
+let posterImageNotOwned = "poster-image--not-owned"
+let posterFrameNotOwned = "poster-frame--not-owned"
+
+/// Caption under a poster card (games-h4xqd): in-library vs not-owned tone.
+let posterCaption = "mt-1.5 text-xs font-sans font-medium truncate text-ink-secondary"
+let posterCaptionMuted = "mt-1.5 text-xs font-sans font-medium truncate text-ink-muted"
+
+/// Corner marker pill for a not-in-library poster (games-h4xqd).
+let notInLibraryMarker : ReactElement =
+    Html.span [
+        prop.className "not-in-library-marker"
+        prop.text "Not in library"
+    ]
 
 // ── Grids ──
 
@@ -574,6 +593,44 @@ let filterPill (label: string) (isActive: bool) (onClick: unit -> unit) : ReactE
         prop.className ("filter-pill " + (if isActive then "filter-pill-active" else "filter-pill-inactive"))
         prop.text label
         prop.onClick (fun _ -> onClick ())
+    ]
+
+/// Shared "already in your library" duplicate prompt (games-h4xqd, lifted
+/// from the search modal): open existing / add as duplicate / cancel.
+let duplicatePrompt (existingName: string) (onOpenExisting: unit -> unit) (onAddAnyway: unit -> unit) (onCancel: unit -> unit) : ReactElement =
+    Html.div [
+        prop.className "py-6"
+        prop.children [
+            Html.p [
+                prop.className (secondaryText + " mb-2")
+                prop.text (sprintf "“%s” is already in your library." existingName)
+            ]
+            Html.p [
+                prop.className (mutedText + " mb-5")
+                prop.text "Open the existing entry, or add this as a separate one anyway?"
+            ]
+            Html.div [
+                prop.className "flex gap-2"
+                prop.children [
+                    Daisy.button.button [
+                        button.primary
+                        prop.onClick (fun _ -> onOpenExisting ())
+                        prop.text "Open existing"
+                    ]
+                    Daisy.button.button [
+                        button.ghost
+                        prop.onClick (fun _ -> onAddAnyway ())
+                        prop.text "Add as duplicate"
+                    ]
+                    Daisy.button.button [
+                        button.ghost
+                        prop.className "ml-auto"
+                        prop.onClick (fun _ -> onCancel ())
+                        prop.text "Cancel"
+                    ]
+                ]
+            ]
+        ]
     ]
 
 // ── In-focus poster frame (§ 4 Poster grid) ──

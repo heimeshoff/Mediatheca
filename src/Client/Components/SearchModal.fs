@@ -1239,39 +1239,11 @@ let view (model: Model) (dispatch: Msg -> unit) =
                                     | None -> ()
                                     match model.DuplicatePrompt with
                                     | Some (existingSlug, existingName, request) ->
-                                        Html.div [
-                                            prop.className "py-6"
-                                            prop.children [
-                                                Html.p [
-                                                    prop.className "text-base-content/80 mb-2"
-                                                    prop.text (sprintf "“%s” is already in your library." existingName)
-                                                ]
-                                                Html.p [
-                                                    prop.className "text-base-content/50 text-sm mb-5"
-                                                    prop.text "Open the existing entry, or add this as a separate one anyway?"
-                                                ]
-                                                Html.div [
-                                                    prop.className "flex gap-2"
-                                                    prop.children [
-                                                        Html.button [
-                                                            prop.className "btn btn-primary"
-                                                            prop.onClick (fun _ -> dispatch (Navigate_to (existingSlug, pendingImportMediaType request)))
-                                                            prop.text "Open existing"
-                                                        ]
-                                                        Html.button [
-                                                            prop.className "btn btn-ghost"
-                                                            prop.onClick (fun _ -> dispatch Duplicate_prompt_force_add)
-                                                            prop.text "Add as duplicate"
-                                                        ]
-                                                        Html.button [
-                                                            prop.className "btn btn-ghost ml-auto"
-                                                            prop.onClick (fun _ -> dispatch Duplicate_prompt_cancel)
-                                                            prop.text "Cancel"
-                                                        ]
-                                                    ]
-                                                ]
-                                            ]
-                                        ]
+                                        DesignSystem.duplicatePrompt
+                                            existingName
+                                            (fun () -> dispatch (Navigate_to (existingSlug, pendingImportMediaType request)))
+                                            (fun () -> dispatch Duplicate_prompt_force_add)
+                                            (fun () -> dispatch Duplicate_prompt_cancel)
                                     | None ->
                                         if model.IsImporting then
                                             Html.div [

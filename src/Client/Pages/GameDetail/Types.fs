@@ -44,6 +44,22 @@ type PlaySessionEditState =
     | Saving
     | EditFailed of string
 
+/// games-h4xqd: the Similar games list is requested separately from the
+/// game detail, so it has its own load state.
+type SimilarGamesState =
+    | SimilarLoading
+    | SimilarLoaded of SimilarGame list
+
+/// games-h4xqd: the "not in library" preview overlay. `Duplicate` carries
+/// the existing library entry (slug, name) once `addGameFromSteam` answered
+/// `Duplicate_found`; `Error` is a failed add, shown inside the overlay.
+type SimilarPreview = {
+    Game: SimilarGame
+    IsAdding: bool
+    Duplicate: (string * string) option
+    Error: string option
+}
+
 type Model = {
     Slug: string
     Game: GameDetail option
@@ -79,6 +95,8 @@ type Model = {
     ShowEventHistory: bool
     ConnectSteamState: ConnectSteamState
     ConnectRawgState: ConnectRawgState
+    SimilarGames: SimilarGamesState
+    SimilarPreview: SimilarPreview option
     Error: string option
 }
 
@@ -184,3 +202,10 @@ type Msg =
     | Override_remote_play_together of bool option
     | Override_vr of VrSupport option
     | Facets_override_result of Result<unit, string>
+    // games-h4xqd: Similar games rail. `Similar_loaded` carries the slug it
+    // was requested for so a late response for a previous game is ignored.
+    | Similar_loaded of slug: string * SimilarGame list
+    | Open_similar_preview of steamAppId: int
+    | Close_similar_preview
+    | Add_similar_to_library of skipDuplicateCheck: bool
+    | Similar_add_completed of steamAppId: int * Result<AddGameOutcome, string>

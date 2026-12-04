@@ -579,6 +579,171 @@ let private ConnectRawgPicker (candidates: RawgSearchResult list, dispatch: Msg 
     ]
     ModalPanel.view "Choose the matching RAWG entry" (fun () -> dispatch Relink_rawg_dismissed) content
 
+/// games-h4xqd: image src with a landscape fallback when the portrait art 404s.
+let private similarCoverImg (alt: string) (primary: string option) (fallback: string option) (extraClass: string) =
+    match primary |> Option.orElse fallback with
+    | Some src ->
+        Html.img [
+            prop.src src
+            prop.alt alt
+            prop.className (DesignSystem.posterImage + extraClass)
+            prop.custom ("loading", "lazy")
+            prop.onLoad Mediatheca.Client.Components.PosterFit.onImageLoad
+            prop.onError (fun (e: Browser.Types.Event) ->
+                let img : Browser.Types.HTMLImageElement = unbox e.target
+                match fallback with
+                | Some fb when img.src <> fb -> img.src <- fb
+                | _ -> ())
+        ]
+    | None ->
+        Html.div [
+            prop.className "flex items-center justify-center w-full h-full text-xs text-base-content/40 px-2 text-center"
+            prop.text alt
+        ]
+
+let private similarCard (game: SimilarGame) (dispatch: Msg -> unit) =
+    let vm = Mediatheca.Client.Pages.GameDetail.State.similarCardVm game
+    let notOwned = vm.ShowNotInLibraryMarker
+    let body = [
+        Html.div [
+            prop.className (DesignSystem.posterCard + " group relative cursor-pointer")
+            prop.children [
+                Html.div [
+                    prop.className (DesignSystem.posterImageContainer + (if notOwned then " " + DesignSystem.posterFrameNotOwned else ""))
+                    prop.children [
+                        similarCoverImg vm.Title vm.Cover vm.FallbackCover (if notOwned then " " + DesignSystem.posterImageNotOwned else "")
+                        match vm.Status with
+                        | Some st ->
+                            Html.div [
+                                prop.className "absolute left-1.5 bottom-1.5 z-[2]"
+                                prop.children [ DesignSystem.statusBadge (toLifecycleStatus st) ]
+                            ]
+                        | None -> ()
+                        if vm.ShowNotInLibraryMarker then DesignSystem.notInLibraryMarker
+                        Html.div [ prop.className DesignSystem.posterShine ]
+                    ]
+                ]
+            ]
+        ]
+        Html.p [
+            prop.className (if notOwned then DesignSystem.posterCaptionMuted else DesignSystem.posterCaption)
+            prop.text vm.Title
+        ]
+    ]
+    match vm.Href, vm.Slug, vm.ClickMsg with
+    | Some href, Some slug, _ ->
+        Html.a [
+            prop.key (string vm.AppId)
+            prop.className "flex-none w-32 block"
+            prop.href href
+            prop.onClick (fun e ->
+                e.preventDefault()
+                Feliz.Router.Router.navigate ("games", slug))
+            prop.children body
+        ]
+    | _, _, msg ->
+        Html.button [
+            prop.key (string vm.AppId)
+            prop.className "flex-none w-32 block text-left"
+            match msg with
+            | Some m -> prop.onClick (fun _ -> dispatch m)
+            | None -> ()
+            prop.children body
+        ]
+
+let private similarGamesSection (model: Model) (dispatch: Msg -> unit) =
+    match Mediatheca.Client.Pages.GameDetail.State.similarSection model.ActiveTab model.SimilarGames with
+    | Mediatheca.Client.Pages.GameDetail.State.SectionHidden -> Html.none
+    | section ->
+        Html.section [
+            prop.children [
+                sectionHeader "Similar games"
+                Html.div [
+                    prop.className "flex gap-4 overflow-x-auto p-1.5 pb-3 -m-1.5"
+                    prop.children [
+                        match section with
+                        | Mediatheca.Client.Pages.GameDetail.State.SectionRail games ->
+                            for g in games do similarCard g dispatch
+                        | _ ->
+                            for i in 1 .. 6 do
+                                Html.div [
+                                    prop.key (string i)
+                                    prop.className "flex-none w-32"
+                                    prop.children [
+                                        Html.div [ prop.className (DesignSystem.posterImageContainer + " animate-pulse") ]
+                                    ]
+                                ]
+                    ]
+                ]
+            ]
+        ]
+
+let private similarPreviewModal (preview: SimilarPreview) (dispatch: Msg -> unit) =
+    let g = preview.Game
+    let vm = Mediatheca.Client.Pages.GameDetail.State.similarPreviewVm g
+    let close () = dispatch Close_similar_preview
+    let content = [
+        Html.div [
+            prop.className "flex gap-4"
+            prop.children [
+                Html.div [
+                    prop.className "flex-none w-32"
+                    prop.children [
+                        Html.div [
+                            prop.className DesignSystem.posterImageContainer
+                            prop.children [ similarCoverImg vm.Name vm.Cover vm.FallbackCover "" ]
+                        ]
+                    ]
+                ]
+                Html.div [
+                    prop.className "flex-1 min-w-0 space-y-2"
+                    prop.children [
+                        match vm.YearText with
+                        | Some y -> Html.p [ prop.className DesignSystem.dataText; prop.text y ]
+                        | None -> ()
+                        match vm.Description with
+                        | Some d -> Html.p [ prop.className DesignSystem.secondaryText; prop.text d ]
+                        | None -> ()
+                        Html.a [
+                            prop.className "text-primary text-sm font-medium hover:underline"
+                            prop.href vm.SteamUrl
+                            prop.target vm.LinkTarget
+                            prop.rel "noopener noreferrer"
+                            prop.text "View on Steam"
+                        ]
+                    ]
+                ]
+            ]
+        ]
+        match preview.Error with
+        | Some err -> Daisy.alert [ alert.error; prop.className "mt-4 text-sm"; prop.text err ]
+        | None -> ()
+        match preview.Duplicate with
+        | Some (existingSlug, existingName) ->
+            DesignSystem.duplicatePrompt
+                existingName
+                (fun () -> Feliz.Router.Router.navigate ("games", existingSlug))
+                (fun () -> dispatch (Add_similar_to_library true))
+                close
+        | None -> ()
+    ]
+    let footer =
+        if preview.Duplicate.IsSome then []
+        else [
+            Daisy.button.button [
+                button.ghost
+                prop.onClick (fun _ -> close ())
+                prop.text "Close"
+            ]
+            Daisy.button.button [
+                button.primary
+                prop.disabled preview.IsAdding
+                prop.onClick (fun _ -> dispatch (Add_similar_to_library false))
+                prop.text (if preview.IsAdding then "Adding…" else "Add to library")
+            ]
+        ]
+    Mediatheca.Client.Components.ModalPanel.viewCustom vm.Name close [] content footer
+
 let view (model: Model) (dispatch: Msg -> unit) (onBack: unit -> unit) =
     match model.IsLoading, model.Game with
     | true, _ ->
@@ -1063,6 +1228,7 @@ let view (model: Model) (dispatch: Msg -> unit) (onBack: unit -> unit) =
                                                             Html.div [ prop.className "text-lg"; prop.children [ RichText.render game.ShortDescription ] ]
                                                     ]
                                                 ]
+                                            similarGamesSection model dispatch
                                             ]
                                         | Journal ->
                                             // Notion-style block editor — self-contained
@@ -1879,6 +2045,9 @@ let view (model: Model) (dispatch: Msg -> unit) (onBack: unit -> unit) =
                             ]
                     ]
                     ModalPanel.viewCustom title (fun () -> dispatch Close_image_picker) [ manualControls ] content []
+                | None -> ()
+                match model.SimilarPreview with
+                | Some preview -> similarPreviewModal preview dispatch
                 | None -> ()
                 // Event History Modal
                 if model.ShowEventHistory then

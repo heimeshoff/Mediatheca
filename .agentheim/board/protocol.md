@@ -5,6 +5,42 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 13:38 -- Task verified and completed: games-h4xqd - Game detail page — a Similar games poster rail under Overview; games already in the library and games not yet owned look different, and a game not yet owned opens a preview with an Add to library button
+
+**Type:** Work / Task completion
+**Task:** games-h4xqd - Game detail page — a Similar games poster rail under Overview; games already in the library and games not yet owned look different, and a game not yet owned opens a preview with an Add to library button
+**Summary:** game detail Overview tab gets a Similar games poster rail; in-library cards link to the game, not-owned cards open a paper-overlay preview with Add to library; duplicate prompt shared with the search modal
+**Duration:** 44m
+**Verification:** PASS (iteration 3)
+**Files changed:** 9
+**Tests added:** 22
+**ADRs written:** none
+**Result source:** sidecar · layout both+sentinel · sidecar present
+
+---
+
+## 2026-12-04 13:24 -- Verification failed: games-h4xqd - Game detail page Similar games rail
+
+**Type:** Work / Verification failure
+**Task:** games-h4xqd - Game detail page — a Similar games poster rail under Overview
+**Iteration:** 2 of 3
+**Reasons:** design-check still not clean — rule 7 class-based btn buttons (preview footer, DesignSystem.duplicatePrompt), rule 2 marker opacity 0.9, rule 8 raw Tailwind on in-library card title and preview description; Outcome claimed no violations
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
+## 2026-12-04 13:10 -- Verification failed: games-h4xqd - Game detail page Similar games rail
+
+**Type:** Work / Verification failure
+**Task:** games-h4xqd - Game detail page — a Similar games poster rail under Overview
+**Iteration:** 1 of 3
+**Reasons:** design-check not run and new lines violate rules 2/8 (text opacity /60, /80; raw Tailwind year line), view-side card/preview criteria have no test or manual note, duplicate prompt copied from SearchModal
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
 ## 2026-12-04 12:53 -- Batch started: [games-h4xqd]
 
 **Type:** Work / Batch start

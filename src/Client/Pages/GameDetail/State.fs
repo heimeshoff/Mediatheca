@@ -37,6 +37,8 @@ let init (slug: string) : Model * Cmd<Msg> =
       ShowEventHistory = false
       ConnectSteamState = Idle
       ConnectRawgState = RawgIdle
+      SimilarGames = SimilarLoading
+      SimilarPreview = None
       Error = None },
     Cmd.batch [
         Cmd.ofMsg (Load_game slug)
@@ -52,14 +54,100 @@ let private overrideFacetCmd (api: IMediathecaApi) (slug: string) (newOverride: 
         Facets_override_result
         (fun ex -> Facets_override_result (Error ex.Message))
 
+/// games-h4xqd: what the Overview tab renders for the Similar games section.
+type SimilarSection =
+    | SectionHidden
+    | SectionPlaceholder
+    | SectionRail of SimilarGame list
+
+/// Pure: the section lives on the Overview tab only; while loading it shows
+/// a placeholder rail; an empty list removes the whole section.
+let similarSection (tab: GameTab) (state: SimilarGamesState) : SimilarSection =
+    match tab, state with
+    | Journal, _ -> SectionHidden
+    | Overview, SimilarLoading -> SectionPlaceholder
+    | Overview, SimilarLoaded [] -> SectionHidden
+    | Overview, SimilarLoaded games -> SectionRail games
+
+/// Store page the preview's "View on Steam" link points at.
+let steamStoreUrl (appId: int) : string =
+    sprintf "https://store.steampowered.com/app/%d/" appId
+
+/// games-h4xqd: presentation of one rail card, computed purely so the view
+/// only renders it. In-library cards link (`Href`) and carry a status badge;
+/// not-owned cards carry the marker and open the preview (`ClickMsg`).
+type SimilarCardVm = {
+    AppId: int
+    Title: string
+    Cover: string option
+    FallbackCover: string option
+    Href: string option
+    Slug: string option
+    Status: GameStatus option
+    ShowNotInLibraryMarker: bool
+    ClickMsg: Msg option
+}
+
+let similarCardVm (game: SimilarGame) : SimilarCardVm =
+    match game.InLibrary with
+    | Some lib ->
+        { AppId = game.SteamAppId
+          Title = lib.Name
+          Cover = lib.CoverRef |> Option.map (fun r -> "/images/" + r) |> Option.orElse game.CoverUrl
+          FallbackCover = game.FallbackCoverUrl
+          Href = Some ("/games/" + lib.Slug)
+          Slug = Some lib.Slug
+          Status = Some lib.Status
+          ShowNotInLibraryMarker = false
+          ClickMsg = None }
+    | None ->
+        { AppId = game.SteamAppId
+          Title = game.Name
+          Cover = game.CoverUrl
+          FallbackCover = game.FallbackCoverUrl
+          Href = None
+          Slug = None
+          Status = None
+          ShowNotInLibraryMarker = true
+          ClickMsg = Some (Open_similar_preview game.SteamAppId) }
+
+/// games-h4xqd: what the preview overlay shows.
+type SimilarPreviewVm = {
+    Name: string
+    Cover: string option
+    FallbackCover: string option
+    YearText: string option
+    Description: string option
+    SteamUrl: string
+    LinkTarget: string
+}
+
+let similarPreviewVm (game: SimilarGame) : SimilarPreviewVm =
+    { Name = game.Name
+      Cover = game.CoverUrl
+      FallbackCover = game.FallbackCoverUrl
+      YearText = game.ReleaseYear |> Option.map string
+      Description = game.ShortDescription |> Option.filter (fun d -> not (System.String.IsNullOrWhiteSpace d))
+      SteamUrl = steamStoreUrl game.SteamAppId
+      LinkTarget = "_blank" }
+
+/// Pure: the entry as it renders once added (Backlog, in the library).
+let markInLibrary (appId: int) (slug: string) (name: string) (games: SimilarGame list) : SimilarGame list =
+    games
+    |> List.map (fun g ->
+        if g.SteamAppId = appId then
+            { g with InLibrary = Some { Slug = slug; Name = name; CoverRef = None; Status = GameStatus.Backlog } }
+        else g)
+
 let update (api: IMediathecaApi) (msg: Msg) (model: Model) : Model * Cmd<Msg> =
     match msg with
     | Set_tab tab ->
         { model with ActiveTab = tab }, Cmd.none
 
     | Load_game slug ->
-        { model with IsLoading = true; Slug = slug },
+        { model with IsLoading = true; Slug = slug; SimilarGames = SimilarLoading; SimilarPreview = None },
         Cmd.batch [
+            Cmd.OfAsync.either api.getSimilarGames slug (fun l -> Similar_loaded (slug, l)) (fun _ -> Similar_loaded (slug, []))
             Cmd.OfAsync.perform api.getGameDetail slug Game_loaded
             Cmd.OfAsync.perform api.getFriends () Friends_loaded
             Cmd.OfAsync.perform api.getCatalogs () Catalogs_loaded
@@ -85,6 +173,54 @@ let update (api: IMediathecaApi) (msg: Msg) (model: Model) : Model * Cmd<Msg> =
                   if g.HltbHours.IsNone then Cmd.ofMsg Fetch_hltb ]
             | None -> []
         { model with Game = game; IsLoading = false; ActiveTab = nextTab }, Cmd.batch cmds
+
+    | Similar_loaded (slug, games) ->
+        if slug <> model.Slug then model, Cmd.none
+        else { model with SimilarGames = SimilarLoaded games }, Cmd.none
+
+    | Open_similar_preview appId ->
+        match model.SimilarGames with
+        | SimilarLoaded games ->
+            match games |> List.tryFind (fun g -> g.SteamAppId = appId && g.InLibrary.IsNone) with
+            | Some g ->
+                { model with SimilarPreview = Some { Game = g; IsAdding = false; Duplicate = None; Error = None } }, Cmd.none
+            | None -> model, Cmd.none
+        | SimilarLoading -> model, Cmd.none
+
+    | Close_similar_preview ->
+        { model with SimilarPreview = None }, Cmd.none
+
+    | Add_similar_to_library skipDuplicateCheck ->
+        match model.SimilarPreview with
+        | Some preview when not preview.IsAdding ->
+            let request : AddGameFromSteamRequest = {
+                AppId = preview.Game.SteamAppId
+                Name = preview.Game.Name
+                Year = preview.Game.ReleaseYear
+                SkipDuplicateCheck = skipDuplicateCheck
+            }
+            let appId = preview.Game.SteamAppId
+            { model with SimilarPreview = Some { preview with IsAdding = true; Duplicate = None; Error = None } },
+            Cmd.OfAsync.either api.addGameFromSteam request
+                (fun r -> Similar_add_completed (appId, r))
+                (fun ex -> Similar_add_completed (appId, Error ex.Message))
+        | _ -> model, Cmd.none
+
+    | Similar_add_completed (appId, result) ->
+        match model.SimilarPreview with
+        | Some preview when preview.Game.SteamAppId = appId ->
+            match result with
+            | Ok (AddGameOutcome.Created newSlug) ->
+                let games =
+                    match model.SimilarGames with
+                    | SimilarLoaded games -> SimilarLoaded (markInLibrary appId newSlug preview.Game.Name games)
+                    | other -> other
+                { model with SimilarGames = games; SimilarPreview = None }, Cmd.none
+            | Ok (AddGameOutcome.Duplicate_found (existingSlug, existingName)) ->
+                { model with SimilarPreview = Some { preview with IsAdding = false; Duplicate = Some (existingSlug, existingName) } }, Cmd.none
+            | Error e ->
+                { model with SimilarPreview = Some { preview with IsAdding = false; Error = Some e } }, Cmd.none
+        | _ -> model, Cmd.none
 
     | Friends_loaded friends ->
         { model with AllFriends = friends }, Cmd.none

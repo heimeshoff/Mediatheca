@@ -618,6 +618,31 @@ h1, h2, h3, h4, h5, h6 {
     object-position: center;
 }
 
+/* Not-in-library poster treatment (games-h4xqd): dimmed + desaturated cover,
+   dashed ring, corner marker. Opaque, no backdrop-filter (ADR-0016). */
+.poster-image--not-owned {
+    opacity: 0.5;
+    filter: grayscale(0.6);
+}
+.poster-frame--not-owned {
+    outline: 2px dashed var(--color-line);
+    outline-offset: -2px;
+}
+.not-in-library-marker {
+    position: absolute;
+    left: 0.375rem;
+    bottom: 0.375rem;
+    z-index: 2;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.25rem;
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
 .poster-shadow {
     box-shadow:
         0 4px 12px -2px oklch(0% 0 0 / 0.5),

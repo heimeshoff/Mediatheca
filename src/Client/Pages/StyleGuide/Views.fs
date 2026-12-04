@@ -1063,6 +1063,30 @@ let private animationsSection () =
                             Html.span [ prop.className DesignSystem.faintText; prop.text "auto-detected -- off-ratio box art (games)" ]
                         ]
                     ]
+                    // games-h4xqd: not-in-library poster treatment.
+                    Html.div [
+                        prop.className "flex flex-col gap-2"
+                        prop.children [
+                            Html.div [
+                                prop.className (DesignSystem.posterCard + " w-28")
+                                prop.children [
+                                    Html.div [
+                                        prop.className (DesignSystem.posterImageContainer + " " + DesignSystem.posterFrameNotOwned)
+                                        prop.children [
+                                            Html.img [
+                                                prop.src landscapeCoverSwatch
+                                                prop.alt "Candidate game not in the library"
+                                                prop.className (DesignSystem.posterImageContain + " " + DesignSystem.posterImageNotOwned)
+                                            ]
+                                            DesignSystem.notInLibraryMarker
+                                        ]
+                                    ]
+                                ]
+                            ]
+                            Html.code [ prop.className "text-xs font-mono text-primary/70"; prop.text "DesignSystem.posterImageNotOwned" ]
+                            Html.span [ prop.className DesignSystem.faintText; prop.text "not in library -- dimmed cover, dashed ring, marker (similar games)" ]
+                        ]
+                    ]
                 ]
             ]
         ]
