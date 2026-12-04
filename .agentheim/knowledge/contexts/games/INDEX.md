@@ -19,6 +19,7 @@
 ## Research touching this BC
 
 <!-- research-local:start -->
+- **similar-games-data-sources** -- Steam morelike page (`#released` container, 18 appIds) plus keyless `IStoreBrowseService/GetItems` batch call give similar games with names and portrait covers in 2 requests, no login or age-gate cookies (verified live); RAWG similar games is Business-plan only; IGDB `similar_games` (Twitch credentials, 4 req/s, free non-commercial) is the only free source for non-Steam and retro games -- 2026-12-04 -- `knowledge/research/similar-games-data-sources-2026-12-04.md`
 - **romm-vs-mediatheca** -- RomM (5.3.x) is a ROM file server + browser emulator; its ROM hosting, emulation, save/state sync, netplay, patching, companion apps and multi-user/OIDC surface is out of scope by design; in-scope gaps are smart/rule-based and virtual collections (Curation has only manual catalogs), RetroAchievements, and persisted per-game achievement history (today only a live, cached Steam recent-achievements dashboard card) -- 2026-09-23 -- `knowledge/research/romm-vs-mediatheca-2026-09-23.md`
 <!-- no research touching this BC -->
 <!-- research-local:end -->

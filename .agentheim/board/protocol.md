@@ -5,6 +5,33 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 11:03 -- Modeling / Captured: integration-g9wtb - IGDB as a second similar-games source — games without a Steam appId (RAWG-only and RomM retro games) get a Similar games list from IGDB, using Twitch credentials entered in Settings
+
+**Type:** Modeling / Capture
+**BC:** integration
+**Filed to:** backlog
+**Summary:** IGDB as second similar-games source for games without a Steam appId (RAWG-only, RomM retro), behind optional Twitch credentials in Settings. Backlog: id resolution, import path for non-Steam results and list quality need live IGDB calls first.
+
+---
+
+## 2026-12-04 11:03 -- Modeling / Captured: games-h4xqd - Game detail page — a Similar games poster rail under Overview; games already in the library and games not yet owned look different, and a game not yet owned opens a preview with an Add to library button
+
+**Type:** Modeling / Capture
+**BC:** games
+**Filed to:** todo
+**Summary:** UI half of Similar games: poster rail under the Overview tab; library games link to their page with status badge, games not in the library are set apart and open a paper-overlay preview with Add to library (addGameFromSteam, lands in Backlog).
+
+---
+
+## 2026-12-04 11:03 -- Modeling / Captured: games-s7m2k - Similar games, server side — a Steam-linked game's "More like this" list is fetched on demand, cached, and served with each entry marked as in the library or not
+
+**Type:** Modeling / Capture
+**BC:** games
+**Filed to:** todo
+**Summary:** Server half of Similar games: Steam More-like-this scraped on demand (morelike page #released + one keyless GetItems batch call), cached 30 days in the metadata cache tier, served via getSimilarGames with in-library marking computed at read time.
+
+---
+
 ## 2026-12-04 11:00 -- Batch started: [series-rb4nx]
 
 **Type:** Work / Batch start

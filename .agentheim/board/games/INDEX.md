@@ -11,13 +11,15 @@ research touching this BC, and concept synthesis pages.
 
 <!-- task-counts:start -->
 - **Backlog:** 0
-- **Todo:** 0
+- **Todo:** 2
 - **Doing:** 0
 - **Done:** 20
 <!-- task-counts:end -->
 
 ### Todo
 <!-- todo-list:start -->
+- **games-h4xqd** — Game detail page — a Similar games poster rail under Overview; games already in the library and games not yet owned look different, and a game not yet owned opens a preview with an Add to library button (feature) — `todo/games-h4xqd-similar-games-rail-on-game-detail.md`
+- **games-s7m2k** — Similar games, server side — a Steam-linked game's "More like this" list is fetched on demand, cached, and served with each entry marked as in the library or not (feature) — `todo/games-s7m2k-similar-games-from-steam-cache-and-api.md`
 <!-- todo-list:end -->
 
 ### Doing
