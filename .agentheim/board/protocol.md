@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 20:09 -- Modeling / Dismissed: integration-g9wtb
+
+**Type:** Modeling / Dismiss
+**Dismissed:**
+- integration-g9wtb - IGDB as a second similar-games source — games without a Steam appId (RAWG-only and RomM retro games) get a Similar games list from IGDB, using Twitch credentials entered in Settings (integration)
+
+---
+
 ## 2026-12-04 20:08 -- Modeling / Refined: integration-g9wtb - IGDB as a second similar-games source
 
 **Type:** Modeling / Refine

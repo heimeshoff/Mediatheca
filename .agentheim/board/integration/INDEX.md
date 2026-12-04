@@ -10,7 +10,7 @@ research touching this BC, and concept synthesis pages.
 ## Tasks by status
 
 <!-- task-counts:start -->
-- **Backlog:** 1
+- **Backlog:** 0
 - **Todo:** 2
 - **Doing:** 0
 - **Done:** 38
@@ -63,7 +63,6 @@ research touching this BC, and concept synthesis pages.
 
 ### Backlog
 <!-- backlog-list:start -->
-- **integration-g9wtb** — IGDB as a second similar-games source — games without a Steam appId (RAWG-only and RomM retro games) get a Similar games list from IGDB, using Twitch credentials entered in Settings (feature) — `backlog/integration-g9wtb-igdb-similar-games-for-non-steam-games.md`
 <!-- backlog-list:end -->
 
 

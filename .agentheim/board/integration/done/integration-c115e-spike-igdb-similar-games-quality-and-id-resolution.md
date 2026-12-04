@@ -7,7 +7,7 @@ context: integration
 created: 2026-12-04
 completed:
 depends_on: []
-blocks: [integration-g9wtb]
+blocks: []
 tags: [similar-games, igdb, romm, spike]
 related_adrs: [0043]
 related_research: [similar-games-data-sources-2026-12-04]
