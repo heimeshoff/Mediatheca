@@ -1308,6 +1308,37 @@ type ReleaseDateInfo = {
     IsUnreleased: bool
 }
 
+/// games-s7m2k: which external source supplied a similar-games entry. The
+/// column exists so a second source (IGDB, integration-g9wtb) can be added
+/// without a schema change.
+type SimilarGameSource =
+    | SteamStore
+
+/// games-s7m2k: the library game a similar-games entry resolves to (matched
+/// by Steam appId at read time, never cached). Carries what the detail-page
+/// rail needs to render and link an in-library entry.
+type SimilarGameLibraryEntry = {
+    Slug: string
+    Name: string
+    CoverRef: string option
+    Status: GameStatus
+}
+
+/// games-s7m2k (ADR-0043 cache tier): one entry of a game's "More like this"
+/// list. Covers are hotlinked from the source's CDN (`CoverUrl` portrait,
+/// `FallbackCoverUrl` landscape). `InLibrary = None` means not yet owned
+/// (the rail offers a preview with "Add to library" via `SteamAppId`).
+type SimilarGame = {
+    Source: SimilarGameSource
+    SteamAppId: int
+    Name: string
+    ShortDescription: string option
+    ReleaseYear: int option
+    CoverUrl: string option
+    FallbackCoverUrl: string option
+    InLibrary: SimilarGameLibraryEntry option
+}
+
 type GameListItem = {
     Slug: string
     Name: string
@@ -2066,6 +2097,10 @@ type IMediathecaApi = {
     removeGame: string -> Async<Result<unit, string>>
     getGames: unit -> Async<GameListItem list>
     getGameDetail: string -> Async<GameDetail option>
+    /// games-s7m2k: the game's "More like this" list (Steam-linked games
+    /// only; empty otherwise). Fetched on demand, cached 30 days, in-library
+    /// marking computed per call. Never errors to the client.
+    getSimilarGames: string -> Async<SimilarGame list>
     setGameStatus: string -> GameStatus -> Async<Result<unit, string>>
     setGamePersonalRating: string -> int option -> Async<Result<unit, string>>
     addGameRecommendation: string -> string -> Async<Result<unit, string>>

@@ -451,6 +451,10 @@ module Administration =
         // every caller of `GameProjection.handler.Init`, but it is never
         // event-sourced or checkpoint-tracked -- Cache, not Projected.
         "romm_rom_platform", Cache "RomMSync"
+        // games-s7m2k (ADR-0043): Steam "More like this" lists, fetched on
+        // demand and refreshed by age (`SimilarGames`), never a backfill.
+        "similar_game_cache", Cache "SimilarGames"
+        "similar_game_fetch", Cache "SimilarGames"
         "movie_metadata_cache", Cache "(none yet)"
         // books-y9kxy (ADR-0076 §3 / ADR-0045): length/description/series
         // metadata, refreshed by Integration's Open Library/Audible/

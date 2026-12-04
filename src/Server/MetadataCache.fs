@@ -380,6 +380,35 @@ module MetadataCache =
             conn |> Db.newCommand "ALTER TABLE game_metadata_cache ADD COLUMN description_fetched_at TEXT" |> Db.exec
         with _ -> () // Column already exists
 
+        // games-s7m2k (ADR-0043): a Steam-linked game's "More like this" list.
+        // Third-party, re-derivable, never an event; fetched on demand and
+        // refreshed when older than 30 days (`SimilarGames`), never by a
+        // backfill. `source` exists so a second source can be added
+        // (integration-g9wtb). Covers are hotlinked, not stored. The fetch
+        // stamp lives in its own one-row-per-game table so an empty-but-
+        // successful list still counts as fetched.
+        conn
+        |> Db.newCommand
+            """
+            CREATE TABLE IF NOT EXISTS similar_game_cache (
+                game_slug          TEXT NOT NULL,
+                position           INTEGER NOT NULL,
+                source             TEXT NOT NULL,
+                steam_app_id       INTEGER NOT NULL,
+                name               TEXT NOT NULL,
+                short_description  TEXT,
+                release_year       INTEGER,
+                cover_url          TEXT,
+                fallback_cover_url TEXT,
+                PRIMARY KEY (game_slug, position)
+            );
+            CREATE TABLE IF NOT EXISTS similar_game_fetch (
+                game_slug  TEXT PRIMARY KEY,
+                fetched_at TEXT NOT NULL
+            );
+            """
+        |> Db.exec
+
         // `fetched_at` on the renamed tables themselves — they predate this
         // cache tier and never had this column. Same `ALTER TABLE ... ADD
         // COLUMN` idiom as `SeriesProjection.createTables`'s migrations.
@@ -790,6 +819,77 @@ module MetadataCache =
         | Some "Playable" -> Playable
         | Some "Unsupported" -> Unsupported
         | _ -> Unknown
+
+    /// games-s7m2k: the cached similar-games list for `slug` in Steam's
+    /// order, with the time it was last successfully fetched (None = never).
+    let readSimilarGames (conn: SqliteConnection) (slug: string) : Steam.SimilarSteamItem list * System.DateTime option =
+        let items =
+            conn
+            |> Db.newCommand
+                """
+                SELECT steam_app_id, name, short_description, release_year, cover_url, fallback_cover_url
+                FROM similar_game_cache WHERE game_slug = @slug ORDER BY position
+                """
+            |> Db.setParams [ "slug", SqlType.String slug ]
+            |> Db.query (fun (rd: IDataReader) ->
+                let optStr (col: string) =
+                    if rd.IsDBNull(rd.GetOrdinal col) then None else Some (rd.ReadString col)
+                ({ AppId = rd.ReadInt32 "steam_app_id"
+                   Name = rd.ReadString "name"
+                   ShortDescription = optStr "short_description"
+                   ReleaseYear =
+                     if rd.IsDBNull(rd.GetOrdinal "release_year") then None
+                     else Some (rd.ReadInt32 "release_year")
+                   CoverUrl = optStr "cover_url"
+                   FallbackCoverUrl = optStr "fallback_cover_url" } : Steam.SimilarSteamItem))
+        let fetchedAt =
+            conn
+            |> Db.newCommand "SELECT fetched_at FROM similar_game_fetch WHERE game_slug = @slug"
+            |> Db.setParams [ "slug", SqlType.String slug ]
+            |> Db.querySingle (fun (rd: IDataReader) -> rd.ReadString "fetched_at")
+            |> Option.map (fun s ->
+                System.DateTime.Parse(s, null, System.Globalization.DateTimeStyles.RoundtripKind))
+        items, fetchedAt
+
+    /// games-s7m2k: replaces `slug`'s cached list wholesale and stamps
+    /// `fetched_at` (one transaction). Called only on a successful fetch.
+    let replaceSimilarGames (conn: SqliteConnection) (slug: string) (items: Steam.SimilarSteamItem list) (now: System.DateTime) : unit =
+        use tx = conn.BeginTransaction()
+        conn
+        |> Db.newCommand "DELETE FROM similar_game_cache WHERE game_slug = @slug"
+        |> Db.setParams [ "slug", SqlType.String slug ]
+        |> Db.exec
+        items
+        |> List.iteri (fun pos item ->
+            let optStr (v: string option) =
+                match v with Some x -> SqlType.String x | None -> SqlType.Null
+            conn
+            |> Db.newCommand
+                """
+                INSERT INTO similar_game_cache
+                    (game_slug, position, source, steam_app_id, name, short_description, release_year, cover_url, fallback_cover_url)
+                VALUES (@slug, @position, 'Steam', @app_id, @name, @short_description, @release_year, @cover_url, @fallback_cover_url)
+                """
+            |> Db.setParams [
+                "slug", SqlType.String slug
+                "position", SqlType.Int32 pos
+                "app_id", SqlType.Int32 item.AppId
+                "name", SqlType.String item.Name
+                "short_description", optStr item.ShortDescription
+                "release_year", (match item.ReleaseYear with Some y -> SqlType.Int32 y | None -> SqlType.Null)
+                "cover_url", optStr item.CoverUrl
+                "fallback_cover_url", optStr item.FallbackCoverUrl
+            ]
+            |> Db.exec)
+        conn
+        |> Db.newCommand
+            """
+            INSERT INTO similar_game_fetch (game_slug, fetched_at) VALUES (@slug, @fetched_at)
+            ON CONFLICT(game_slug) DO UPDATE SET fetched_at = excluded.fetched_at
+            """
+        |> Db.setParams [ "slug", SqlType.String slug; "fetched_at", SqlType.String (now.ToString("o")) ]
+        |> Db.exec
+        tx.Commit()
 
     /// games-b8xnw: the ongoing write path for `game_metadata_cache.deck_compat`
     /// — the resumable Deck-compat backfill job's only writer, stamping its

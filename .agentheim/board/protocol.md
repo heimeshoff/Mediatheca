@@ -5,6 +5,20 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 12:53 -- Task verified and completed: games-s7m2k - Similar games, server side — a Steam-linked game's "More like this" list is fetched on demand, cached, and served with each entry marked as in the library or not
+
+**Type:** Work / Task completion
+**Task:** games-s7m2k - Similar games, server side — a Steam-linked game's "More like this" list is fetched on demand, cached, and served with each entry marked as in the library or not
+**Summary:** Steam-linked games get an on-demand, 30-day-cached More like this list via getSimilarGames, each entry marked in-library at read time
+**Duration:** 23m
+**Verification:** PASS (iteration 1)
+**Files changed:** 9
+**Tests added:** 12
+**ADRs written:** ADR-0092
+**Result source:** sidecar · layout both+sentinel · sidecar present
+
+---
+
 ## 2026-12-04 12:24 -- Batch started: [games-s7m2k]
 
 **Type:** Work / Batch start

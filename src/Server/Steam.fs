@@ -1201,6 +1201,201 @@ module Steam =
                     return Error (sprintf "Failed to get Deck compatibility for appId %d: %s" appId ex.Message)
             })
 
+    // ── Similar games / "More like this" (games-s7m2k) ──
+    //
+    // Two key-less requests per game: the undocumented `recommended/morelike`
+    // HTML page (appIds only, from the `#released` container) and one batched
+    // `IStoreBrowseService/GetItems` call for names/descriptions/covers.
+    // Both are fail-soft by design -- the markup can change without notice.
+
+    /// One similar game as Steam describes it (cache-tier data, ADR-0043).
+    type SimilarSteamItem = {
+        AppId: int
+        Name: string
+        ShortDescription: string option
+        ReleaseYear: int option
+        CoverUrl: string option
+        FallbackCoverUrl: string option
+    }
+
+    let private releasedContainerStart =
+        System.Text.RegularExpressions.Regex(
+            "<div\\b[^>]*\\bid=\"released\"[^>]*>",
+            System.Text.RegularExpressions.RegexOptions.Compiled)
+
+    let private capsuleAnchor =
+        System.Text.RegularExpressions.Regex(
+            "<a\\b[^>]*similar_grid_capsule[^>]*>",
+            System.Text.RegularExpressions.RegexOptions.Compiled)
+
+    let private dsAppIdAttr =
+        System.Text.RegularExpressions.Regex(
+            "data-ds-appid=\"(\\d+)\"",
+            System.Text.RegularExpressions.RegexOptions.Compiled)
+
+    /// Pure: the ordered, de-duplicated appIds of the `id="released"`
+    /// container of a morelike page. Everything after the next sibling
+    /// container (`recommendation_area_ctn` / `morelike_section_divider`)
+    /// is generic store filler and is never read. `Error` when the
+    /// container is missing (markup changed, or not the page we expect).
+    let decodeMoreLikeFromHtml (html: string) : Result<int list, string> =
+        let m = releasedContainerStart.Match(html)
+        if not m.Success then
+            Error "No id=\"released\" container found in the morelike page HTML"
+        else
+            let start = m.Index + m.Length
+            let rest = html.Substring(start)
+            let cut =
+                [ "recommendation_area_ctn"; "morelike_section_divider" ]
+                |> List.choose (fun marker ->
+                    let i = rest.IndexOf(marker, System.StringComparison.Ordinal)
+                    if i >= 0 then Some i else None)
+                |> function
+                    | [] -> rest.Length
+                    | xs -> List.min xs
+            let section = rest.Substring(0, cut)
+            capsuleAnchor.Matches(section)
+            |> Seq.cast<System.Text.RegularExpressions.Match>
+            |> Seq.choose (fun a ->
+                let am = dsAppIdAttr.Match(a.Value)
+                if am.Success then Some (int am.Groups.[1].Value) else None)
+            |> Seq.distinct
+            |> List.ofSeq
+            |> Ok
+
+    type private BrowseAssets = {
+        UrlFormat: string option
+        LibraryCapsule: string option
+        Header: string option
+    }
+
+    type private BrowseItem = {
+        Id: int
+        Success: int
+        Visible: bool
+        ItemType: int
+        Name: string option
+        ShortDescription: string option
+        ReleaseTimestamp: int64 option
+        Assets: BrowseAssets option
+    }
+
+    let private decodeBrowseItem: Decoder<BrowseItem> =
+        Decode.object (fun get -> {
+            Id = get.Required.Field "id" Decode.int
+            Success = get.Optional.Field "success" Decode.int |> Option.defaultValue 0
+            Visible = get.Optional.Field "visible" Decode.bool |> Option.defaultValue true
+            ItemType = get.Optional.Field "type" Decode.int |> Option.defaultValue -1
+            Name = get.Optional.Field "name" Decode.string
+            ShortDescription =
+                get.Optional.At [ "basic_info"; "short_description" ] Decode.string
+            ReleaseTimestamp =
+                get.Optional.At [ "release"; "steam_release_date" ] Decode.int64
+            Assets =
+                get.Optional.Field "assets" (Decode.object (fun a -> {
+                    UrlFormat = a.Optional.Field "asset_url_format" Decode.string
+                    LibraryCapsule = a.Optional.Field "library_capsule" Decode.string
+                    Header = a.Optional.Field "header" Decode.string
+                }))
+        })
+
+    let private storeAssetBase = "https://shared.fastly.steampowered.com/store_item_assets/"
+
+    /// Pure: decodes a `IStoreBrowseService/GetItems` response into the
+    /// games it describes, in the order of `orderedAppIds`. Leaves out items
+    /// Steam reports unsuccessful or not visible, items whose `type` is not
+    /// 0 (game), and `excludeAppId` (the game the list is for).
+    let decodeStoreBrowseItems (orderedAppIds: int list) (excludeAppId: int) (json: string) : Result<SimilarSteamItem list, string> =
+        let decoder =
+            Decode.field "response" (Decode.object (fun get ->
+                get.Optional.Field "store_items" (Decode.list decodeBrowseItem)
+                |> Option.defaultValue []))
+        match Decode.fromString decoder json with
+        | Error e -> Error (sprintf "Failed to parse GetItems response: %s" e)
+        | Ok items ->
+            let order = orderedAppIds |> List.mapi (fun i id -> id, i) |> dict
+            let assetUrl (assets: BrowseAssets option) (pick: BrowseAssets -> string option) =
+                assets
+                |> Option.bind (fun a ->
+                    match a.UrlFormat, pick a with
+                    | Some fmt, Some file when file <> "" ->
+                        Some (storeAssetBase + fmt.Replace("${FILENAME}", file))
+                    | _ -> None)
+            items
+            |> List.filter (fun i ->
+                i.Success = 1 && i.Visible && i.ItemType = 0 && i.Id <> excludeAppId
+                && i.Name.IsSome && order.ContainsKey i.Id)
+            |> List.sortBy (fun i -> order.[i.Id])
+            |> List.map (fun i ->
+                { AppId = i.Id
+                  Name = i.Name.Value
+                  ShortDescription =
+                    i.ShortDescription |> Option.filter (fun d -> d.Trim() <> "")
+                  ReleaseYear =
+                    i.ReleaseTimestamp
+                    |> Option.filter (fun t -> t > 0L)
+                    |> Option.map (fun t -> System.DateTimeOffset.FromUnixTimeSeconds(t).Year)
+                  CoverUrl = assetUrl i.Assets (fun a -> a.LibraryCapsule)
+                  FallbackCoverUrl = assetUrl i.Assets (fun a -> a.Header) })
+            |> Ok
+
+    let private similarGamesUserAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+    /// Fetches the "More like this" list for `appId`: morelike page, then one
+    /// batched `GetItems`. One retry on a connection-level failure of either
+    /// request (the page was seen to drop one in three connections). Never
+    /// throws; every failure is an `Error`.
+    let getSimilarGames (httpClient: HttpClient) (appId: int) : Async<Result<SimilarSteamItem list, string>> =
+        let getString (url: string) : Async<string> =
+            let attempt () =
+                throttleStorefrontCall (fun () ->
+                    async {
+                        use request = new HttpRequestMessage(HttpMethod.Get, url)
+                        request.Headers.TryAddWithoutValidation("User-Agent", similarGamesUserAgent) |> ignore
+                        let! response = httpClient.SendAsync(request) |> Async.AwaitTask
+                        response.EnsureSuccessStatusCode() |> ignore
+                        return! response.Content.ReadAsStringAsync() |> Async.AwaitTask
+                    })
+            async {
+                try
+                    return! attempt ()
+                with ex ->
+                    // connection-level (an HttpRequestException carrying no
+                    // HTTP status, possibly wrapped by the task bridge): retry once
+                    let inner = match ex with :? System.AggregateException as a -> a.GetBaseException() | e -> e
+                    match inner with
+                    | :? HttpRequestException as h when not h.StatusCode.HasValue -> return! attempt ()
+                    | _ -> return raise ex
+            }
+        async {
+            try
+                let! html = getString (sprintf "https://store.steampowered.com/recommended/morelike/app/%d/?l=english" appId)
+                match decodeMoreLikeFromHtml html with
+                | Error e -> return Error e
+                | Ok ids ->
+                    let ids = ids |> List.filter (fun i -> i <> appId)
+                    if ids.IsEmpty then return Ok []
+                    else
+                        let input =
+                            Encode.object [
+                                "ids", Encode.list (ids |> List.map (fun i -> Encode.object [ "appid", Encode.int i ]))
+                                "context", Encode.object [ "language", Encode.string "english"; "country_code", Encode.string "US" ]
+                                "data_request", Encode.object [
+                                    "include_basic_info", Encode.bool true
+                                    "include_assets", Encode.bool true
+                                    "include_release", Encode.bool true ]
+                            ]
+                            |> Encode.toString 0
+                        let url =
+                            sprintf "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=%s"
+                                (System.Uri.EscapeDataString input)
+                        let! json = getString url
+                        return decodeStoreBrowseItems ids appId json
+            with ex ->
+                return Error (sprintf "Failed to get similar games for appId %d: %s" appId ex.Message)
+        }
+
     /// Searches Steam for candidates matching `query` (optionally boosted by
     /// `year`). Returns up to 5 candidates scored 0.0 .. 1.0. Callers interpret
     /// scores:

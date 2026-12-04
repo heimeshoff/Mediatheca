@@ -1,6 +1,7 @@
 ## ADRs scoped to this BC
 
 <!-- adr-local:start -->
+- **0092** -- Similar games (Steam More like this) are a cache-tier datum fetched on first request and refreshed when older than 30 days (stale served while refreshing), not filled by a nightly backfill; in-library mark computed at read time.
 - **0091** -- Play-session friends live in a parallel day-to-friend-set map on ActiveGame (PlaySessions unchanged); adding a friend to a session emits Game_played_with as a second decide-time event, never derived in evolve or a read model -- 2026-09-27 -- `../../decisions/0091-play-session-friends-parallel-map-and-emitted-played-with.md`
 - **0088** -- RomM-sourced play sessions are deduplicated by a per-game set of imported RomM session ids folded from `Play_session_recorded` itself, a second cursor shape next to `SteamObservedMinutes`; both are derived from the event log and never reduced by later edits. Amends ADR-0050. -- 2026-09-25 -- `../../decisions/0088-romm-session-id-cursor-extends-play-session-two-fold.md`
 - **0087** -- Deck-compat backfill re-checks already-recorded verdicts on a per-verdict age limit (Unknown 30 days, Playable/Unsupported 90, Verified 180), capped at 25 per run oldest-first and counted after the failed-attempt backoff filter; the never-fetched cohort stays uncapped and the timer remains the only trigger. Amends ADR-0084. -- 2026-09-18 -- `../../decisions/0087-deck-compat-age-based-verdict-recheck.md`

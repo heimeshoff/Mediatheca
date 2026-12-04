@@ -4055,6 +4055,9 @@ module Api =
                 return GameProjection.getBySlug conn slug
             }
 
+            getSimilarGames = fun slug ->
+                SimilarGames.getSimilarGames factory httpClient slug
+
             setGameStatus = fun slug status -> async {
                 use conn = factory ()
                 let sid = Games.streamId slug
