@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 11:00 -- Batch started: [series-rb4nx]
+
+**Type:** Work / Batch start
+**Tasks:** series-rb4nx - Dashboard series card shows the default rewatch session instead of all sessions combined (yellow season rail, episode dots, Next Up, Play). Hovering the friend avatars shows the series' other sessions as greyer rings, and clicking one switches the card to that session for this view only.
+**Parallel:** no (1 worker — the whole ready set)
+
+---
+
 ## 2026-12-04 10:17 -- Modeling / Captured: series-rb4nx - Dashboard series card shows the default rewatch session instead of all sessions combined (yellow season rail, episode dots, Next Up, Play). Hovering the friend avatars shows the series' other sessions as greyer rings, and clicking one switches the card to that session for this view only.
 
 **Type:** Modeling / Capture

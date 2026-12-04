@@ -1,7 +1,7 @@
 ---
 id: series-rb4nx
 title: Dashboard series card shows the default rewatch session instead of all sessions combined (yellow season rail, episode dots, Next Up, Play). Hovering the friend avatars shows the series' other sessions as greyer rings, and clicking one switches the card to that session for this view only.
-status: todo
+status: doing
 type: feature
 context: series
 created: 2026-12-04
