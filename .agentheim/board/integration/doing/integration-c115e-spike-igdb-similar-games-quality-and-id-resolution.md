@@ -1,7 +1,7 @@
 ---
 id: integration-c115e
 title: Spike — use live IGDB calls with Marco's Twitch credentials to check how good IGDB's similar_games lists are for about 5 of his retro games, whether RomM exposes the IGDB id it matched, and the working external_games query for Steam ids. The result decides whether integration-g9wtb is built or dismissed.
-status: todo
+status: doing
 type: spike
 context: integration
 created: 2026-12-04

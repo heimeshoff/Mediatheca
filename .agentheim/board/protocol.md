@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 19:51 -- Batch started: [integration-c115e]
+
+**Type:** Work / Batch start
+**Tasks:** integration-c115e - Spike — use live IGDB calls with Marco's Twitch credentials to check how good IGDB's similar_games lists are for about 5 of his retro games, whether RomM exposes the IGDB id it matched, and the working external_games query for Steam ids. The result decides whether integration-g9wtb is built or dismissed.
+**Parallel:** no (1 worker — the whole ready set)
+
+---
+
 ## 2026-12-04 19:46 -- Modeling / Refined: integration-g9wtb - IGDB as a second similar-games source
 
 **Type:** Modeling / Refine
