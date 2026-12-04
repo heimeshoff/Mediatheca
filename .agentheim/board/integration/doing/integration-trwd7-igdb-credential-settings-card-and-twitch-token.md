@@ -1,7 +1,7 @@
 ---
 id: integration-trwd7
 title: IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401
-status: todo
+status: doing
 type: feature
 context: integration
 created: 2026-12-04

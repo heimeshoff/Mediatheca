@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 20:10 -- Batch started: [integration-trwd7]
+
+**Type:** Work / Batch start
+**Tasks:** integration-trwd7 - IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401
+**Parallel:** no (1 worker — the whole ready set; integration-sk80c and games-wn573 blocked in a chain behind it)
+
+---
+
 ## 2026-12-04 20:09 -- Modeling / Dismissed: integration-g9wtb
 
 **Type:** Modeling / Dismiss

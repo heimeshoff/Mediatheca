@@ -11,19 +11,19 @@ research touching this BC, and concept synthesis pages.
 
 <!-- task-counts:start -->
 - **Backlog:** 0
-- **Todo:** 2
-- **Doing:** 0
+- **Todo:** 1
+- **Doing:** 1
 - **Done:** 38
 <!-- task-counts:end -->
 
 ### Todo
 <!-- todo-list:start -->
 - **integration-sk80c** — IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out (feature) — `todo/integration-sk80c-igdb-similar-games-adapter-igdbid-resolution-cache.md`
-- **integration-trwd7** — IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401 (feature) — `todo/integration-trwd7-igdb-credential-settings-card-and-twitch-token.md`
 <!-- todo-list:end -->
 
 ### Doing
 <!-- doing-list:start -->
+- **integration-trwd7** — IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401 (feature) — `doing/integration-trwd7-igdb-credential-settings-card-and-twitch-token.md`
 <!-- no tasks in doing -->
 <!-- doing-list:end -->
 
