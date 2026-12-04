@@ -7,7 +7,7 @@ context: integration
 created: 2026-12-04
 completed:
 depends_on: [games-s7m2k, integration-c115e]
-blocks: []
+blocks: [integration-trwd7, integration-sk80c, games-wn573]
 tags: [similar-games, igdb, settings, game-detail]
 related_adrs: [0043]
 related_research: [similar-games-data-sources-2026-12-04]
@@ -47,3 +47,12 @@ Draft — finalised after integration-c115e reports, when this task is split.
 - Frontend parts (Settings card, preview change) depend on `design-system-001`.
 - `IgdbId` belongs to the Games BC's Game aggregate (a new event, or an extension of the existing external-id events). Model it there when splitting.
 - Research: `.agentheim/knowledge/research/similar-games-data-sources-2026-12-04.md`, section 3. IGDB limits as documented: 4 requests/second, free for non-commercial use under the Twitch Developer Service Agreement. The spike re-checks the live page.
+
+## Split (2026-12-04, after integration-c115e)
+The spike recommended **build**, with corrections. This task is superseded by:
+- integration-trwd7 — IGDB credential Settings card + Twitch token (todo)
+- integration-sk80c — adapter, `IgdbId` on Game, RomM `igdb_id` / strict name + year (`game_type = 0`, exact normalized name) resolution, duplicate filtering, `external_game_source = 1` Steam mapping, IGDB cover URLs, cache (todo)
+- games-wn573 — "Find in RAWG" preview + IGDB covers in the rail (todo)
+- games-ff2bb — "Add from IGDB" direct add (backlog idea)
+
+Decisions 2–5 above still hold, with the spike's corrections applied in the child tasks. Decision 4 stays: Find in RAWG, now the main path since only ~10% of retro similar entries have a Steam appId.

@@ -5,6 +5,16 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 20:08 -- Modeling / Refined: integration-g9wtb - IGDB as a second similar-games source
+
+**Type:** Modeling / Refine
+**BC:** integration
+**Status after:** backlog (superseded by children)
+**Summary:** Applied spike integration-c115e findings: RomM top-level igdb_id for resolution, strict name + year search (game_type = 0, exact normalized name), live IGDB list call (RomM caches none), duplicate/self filtering, external_game_source = 1 Steam mapping (~10% coverage), IGDB cover URLs, cached Twitch token refreshed on 401. Find in RAWG kept as the main not-owned path; Add from IGDB captured as a backlog idea.
+**Split into:** integration-trwd7 (todo), integration-sk80c (todo), games-wn573 (todo), games-ff2bb (backlog)
+
+---
+
 ## 2026-12-04 19:56 -- Work session ended
 
 **Type:** Work / Session end

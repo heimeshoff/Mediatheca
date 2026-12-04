@@ -10,14 +10,15 @@ research touching this BC, and concept synthesis pages.
 ## Tasks by status
 
 <!-- task-counts:start -->
-- **Backlog:** 0
-- **Todo:** 0
+- **Backlog:** 1
+- **Todo:** 1
 - **Doing:** 0
 - **Done:** 22
 <!-- task-counts:end -->
 
 ### Todo
 <!-- todo-list:start -->
+- **games-wn573** — Similar games rail — a not-owned IGDB entry without a Steam appId opens a preview with "Find in RAWG", which opens the game search modal with the name filled in; IGDB entries show their IGDB cover (feature) — `todo/games-wn573-similar-games-find-in-rawg-preview.md`
 <!-- todo-list:end -->
 
 ### Doing
@@ -53,6 +54,7 @@ research touching this BC, and concept synthesis pages.
 
 ### Backlog
 <!-- backlog-list:start -->
+- **games-ff2bb** — Add from IGDB — let a not-owned IGDB similar-games entry be added to the library directly from IGDB data, instead of only through Find in RAWG (feature) — `backlog/games-ff2bb-add-game-from-igdb.md`
 <!-- backlog-list:end -->
 
 
