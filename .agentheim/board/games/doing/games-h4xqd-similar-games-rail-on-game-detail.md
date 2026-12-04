@@ -1,7 +1,7 @@
 ---
 id: games-h4xqd
 title: Game detail page — a Similar games poster rail under Overview; games already in the library and games not yet owned look different, and a game not yet owned opens a preview with an Add to library button
-status: todo
+status: doing
 type: feature
 context: games
 created: 2026-12-04

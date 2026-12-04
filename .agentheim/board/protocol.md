@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 12:53 -- Batch started: [games-h4xqd]
+
+**Type:** Work / Batch start
+**Tasks:** games-h4xqd - Game detail page — a Similar games poster rail under Overview; games already in the library and games not yet owned look different, and a game not yet owned opens a preview with an Add to library button
+**Parallel:** no (1 worker — the whole ready set)
+
+---
+
 ## 2026-12-04 12:53 -- Task verified and completed: games-s7m2k - Similar games, server side — a Steam-linked game's "More like this" list is fetched on demand, cached, and served with each entry marked as in the library or not
 
 **Type:** Work / Task completion
