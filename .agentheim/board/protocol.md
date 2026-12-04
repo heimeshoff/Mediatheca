@@ -5,6 +5,43 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 12:24 -- Task verified and completed: series-rb4nx - Dashboard series card shows the default rewatch session instead of all sessions combined (yellow season rail, episode dots, Next Up, Play). Hovering the friend avatars shows the series' other sessions as greyer rings, and clicking one switches the card to that session for this view only.
+
+**Type:** Work / Task completion
+**Task:** series-rb4nx - Dashboard series card shows the default rewatch session instead of all sessions combined (yellow season rail, episode dots, Next Up, Play). Hovering the friend avatars shows the series' other sessions as greyer rings, and clicking one switches the card to that session for this view only.
+**Summary:** dashboard series card scopes rail/dots/Next Up/Play to the default rewatch session, carries every session in its payload, and the avatar stack switches sessions view-only
+**Duration:** 1h33m
+**Verification:** PASS (iteration 3)
+**Files changed:** 10
+**Tests added:** 8
+**ADRs written:** none
+**Result source:** sidecar · layout both+sentinel · sidecar present
+**README delta:** README.md §Ubiquitous language anchor "Next Up": appended-fallback from applyReadmeDelta (CRLF README; the section was not matched); the conductor discarded it and applied the replace by hand to the existing bullet at line 20, which matched the expected text verbatim
+
+---
+
+## 2026-12-04 11:58 -- Verification failed: series-rb4nx - Dashboard series card shows the default rewatch session
+
+**Type:** Work / Verification failure
+**Task:** series-rb4nx - Dashboard series card shows the default rewatch session instead of all sessions combined
+**Iteration:** 2 of 3
+**Reasons:** top-level WatchWithFriends assertion is vacuous (default session in the test has no friends), so the `WatchWithFriends = d.Friends` wiring is untested; gaps (b) and (c) closed
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
+## 2026-12-04 11:30 -- Verification failed: series-rb4nx - Dashboard series card shows the default rewatch session
+
+**Type:** Work / Verification failure
+**Task:** series-rb4nx - Dashboard series card shows the default rewatch session instead of all sessions combined
+**Iteration:** 1 of 3
+**Reasons:** 3-session server test has no session with friends (friend resolution rewrite untested), "You" placeholder criterion has no test, SessionSwitch.select doc comment mismatch
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
 ## 2026-12-04 11:03 -- Modeling / Captured: integration-g9wtb - IGDB as a second similar-games source — games without a Steam appId (RAWG-only and RomM retro games) get a Similar games list from IGDB, using Twitch credentials entered in Settings
 
 **Type:** Modeling / Capture

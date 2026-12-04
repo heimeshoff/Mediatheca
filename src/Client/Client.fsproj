@@ -119,6 +119,7 @@
     <Compile Include="Pages\Settings\AudibleImportSync.test.fs" />
     <Compile Include="Pages\Settings\RomMPlatformPrecheck.test.fs" />
     <Compile Include="Pages\Dashboard\ExpandCard.test.fs" />
+    <Compile Include="Pages\Dashboard\SessionSwitch.test.fs" />
     <Compile Include="App.fs" />
   </ItemGroup>
 

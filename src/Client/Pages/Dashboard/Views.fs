@@ -700,7 +700,34 @@ let private seriesProgressOf (item: DashboardSeriesNextUp) : DesignSystem.Series
 /// The Jellyfin play button is built here (it needs `Icons.play` and the
 /// `jellyfinPlayUrl` helper, both page-local) and handed to the design-system
 /// card as a pre-rendered, self-positioned slot.
-let private seriesNextEpisodeCard (card: DashboardCard) (jellyfinServerUrl: string option) (item: DashboardSeriesNextUp) =
+let private seriesNextEpisodeCard
+    (selected: Map<string, string>)
+    (dispatch: Msg -> unit)
+    (card: DashboardCard)
+    (jellyfinServerUrl: string option)
+    (original: DashboardSeriesNextUp)
+    =
+    // series-rb4nx: display the selected rewatch session (default unless the
+    // user picked another this visit) — view-only, nothing is sent anywhere.
+    let item = SessionSwitch.apply selected original
+    let displayedId = SessionSwitch.displayed selected original |> Option.map (fun s -> s.RewatchId)
+    let avatarsOf = SessionSwitch.avatarsOf
+    let otherSessions =
+        original.Sessions
+        |> List.filter (fun s -> Some s.RewatchId <> displayedId)
+        |> List.map (fun (s: DashboardSessionView) ->
+            let label =
+                match s.SessionName with
+                | Some n -> n
+                | None ->
+                    if List.isEmpty s.Friends then "You"
+                    else s.Friends |> List.map (fun f -> f.Name) |> String.concat ", "
+            let hero : DesignSystem.NextEpisodeHeroSession =
+                { Key = s.RewatchId
+                  Label = label
+                  Avatars = avatarsOf s.Friends
+                  OnSelect = fun () -> dispatch (SelectSeriesSession (original.Slug, s.RewatchId)) }
+            hero)
     let episodeLabel =
         if item.NextUpSeason > 0 then
             Some $"S{item.NextUpSeason}E{item.NextUpEpisode}: {item.NextUpTitle}"
@@ -740,13 +767,8 @@ let private seriesNextEpisodeCard (card: DashboardCard) (jellyfinServerUrl: stri
                 BackdropRef = item.BackdropRef
                 PosterRef = item.PosterRef
                 Progress = seriesProgressOf item
-                WatchedWith =
-                    item.WatchWithFriends
-                    |> List.map (fun f ->
-                        { DesignSystem.NextEpisodeHeroFriend.ImageRef = f.ImageRef
-                          Name = f.Name
-                          Href = Router.format ("friends", f.Slug)
-                          OnClick = fun () -> Router.navigate ("friends", f.Slug) })
+                WatchedWith = avatarsOf item.WatchWithFriends
+                OtherSessions = otherSessions
                 JellyfinButton = jellyfinButton
             }
         ]
@@ -1025,7 +1047,7 @@ let private achievementsBody (card: DashboardCard) (state: AchievementsState) : 
 
 // ── All Tab — 3a layout: TV row, Movies row, Games/Books split ──
 
-let private allTabView (data: DashboardAllTab) (expanded: ExpandedCard option) (dispatch: Msg -> unit) =
+let private allTabView (data: DashboardAllTab) (selectedSessions: Map<string, string>) (expanded: ExpandedCard option) (dispatch: Msg -> unit) =
   growingTabArea expanded dispatch (fun dispatch ->
     // 1. TV Series — full-width Next Up poster row (no hero lead card)
     let nextEpisode =
@@ -1034,11 +1056,11 @@ let private allTabView (data: DashboardAllTab) (expanded: ExpandedCard option) (
             Chrome = Open
             Icon = Icons.tv
             Title = "Next episode"
-            Collapsed = [ posterScroller [ for item in data.SeriesNextUp do seriesNextEpisodeCard AllNextEpisode data.JellyfinServerUrl item ] ]
+            Collapsed = [ posterScroller [ for item in data.SeriesNextUp do seriesNextEpisodeCard selectedSessions dispatch AllNextEpisode data.JellyfinServerUrl item ] ]
             ExpandedLayout = WrappingRow
             Items = data.SeriesNextUp
             Unpack = (function SeriesNextUpItems items -> Some items | _ -> None)
-            RenderItem = seriesNextEpisodeCard AllNextEpisode data.JellyfinServerUrl
+            RenderItem = seriesNextEpisodeCard selectedSessions dispatch AllNextEpisode data.JellyfinServerUrl
         }
     // 2. Movies to Watch — posters inside the filmstrip well
     // (`DesignSystem.filmstripRow`, intelligence-p9m4t). Expanded, the
@@ -3109,7 +3131,7 @@ let view (model: Model) (dispatch: Msg -> unit) =
                         match model.ActiveTab with
                         | All ->
                             match model.AllTabData with
-                            | Some data -> allTabView data model.Expanded dispatch
+                            | Some data -> allTabView data model.SelectedSessions model.Expanded dispatch
                             | None -> loadingView
                         | MoviesTab ->
                             match model.MoviesTabData with

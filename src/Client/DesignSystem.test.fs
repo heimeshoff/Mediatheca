@@ -44,6 +44,7 @@ let private heroCardProps : NextEpisodeHeroCardProps = {
     PosterRef = None
     Progress = noProgress
     WatchedWith = []
+    OtherSessions = []
     JellyfinButton = None
 }
 

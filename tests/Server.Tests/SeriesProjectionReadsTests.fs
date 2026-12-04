@@ -24,6 +24,7 @@ let private newConn () =
     // before the projection handler's own Init.
     MetadataCache.initialize conn
     SeriesProjection.handler.Init conn
+    FriendProjection.handler.Init conn
     // getBySlug/getDashboardSeriesNextUp reach across into CastStore's
     // series_cast table, JellyfinStore's jellyfin_episode table, and
     // NotesProjection's notes_blocks table.
@@ -109,13 +110,34 @@ let private markWatched (conn: SqliteConnection) (slug: string) (rewatchId: stri
     |> ignore
     Projection.runProjection conn SeriesProjection.handler
 
-let private createRewatchSession (conn: SqliteConnection) (slug: string) (rewatchId: string) : unit =
+let private createRewatchSessionWith (conn: SqliteConnection) (slug: string) (rewatchId: string) (friendSlugs: string list) : unit =
     let streamId = Series.streamId slug
     let position = EventStore.getStreamPosition conn streamId
-    let data: Series.RewatchSessionCreatedData = { RewatchId = rewatchId; Name = Some rewatchId; FriendSlugs = [] }
+    let data: Series.RewatchSessionCreatedData = { RewatchId = rewatchId; Name = Some rewatchId; FriendSlugs = friendSlugs }
     EventStore.appendToStream conn streamId position [ Series.Serialization.toEventData (Series.Rewatch_session_created data) ]
     |> ignore
     Projection.runProjection conn SeriesProjection.handler
+
+let private seedFriend (conn: SqliteConnection) (slug: string) (name: string) (imageRef: string option) : unit =
+    conn
+    |> Db.newCommand "INSERT INTO friend_list (slug, name, image_ref) VALUES (@slug, @name, @image_ref)"
+    |> Db.setParams [
+        "slug", SqlType.String slug
+        "name", SqlType.String name
+        "image_ref", (match imageRef with Some r -> SqlType.String r | None -> SqlType.Null)
+    ]
+    |> Db.exec
+
+let private addSessionFriend (conn: SqliteConnection) (slug: string) (rewatchId: string) (friendSlug: string) : unit =
+    let streamId = Series.streamId slug
+    let position = EventStore.getStreamPosition conn streamId
+    let data: Series.RewatchSessionFriendData = { RewatchId = rewatchId; FriendSlug = friendSlug }
+    EventStore.appendToStream conn streamId position [ Series.Serialization.toEventData (Series.Rewatch_session_friend_added data) ]
+    |> ignore
+    Projection.runProjection conn SeriesProjection.handler
+
+let private createRewatchSession (conn: SqliteConnection) (slug: string) (rewatchId: string) : unit =
+    createRewatchSessionWith conn slug rewatchId []
 
 /// series-ww1rb: guarantees a series surfaces in `getDashboardSeriesNextUp`'s
 /// results regardless of `watched_date` freshness — the dashboard WHERE
@@ -382,15 +404,53 @@ let dashboardSeasonEpisodeDotsTests =
             Expect.equal dto.NextUpEpisode 5 "the frontier skips the uncached episode 4"
             Expect.equal dto.CurrentSeasonNextUpIndex (Some 3) "index 3 of [1;2;3;5] — the position, not the episode number minus one"
 
-        testCase "an episode watched only in a non-default rewatch session still reports true" <| fun _ ->
+        testCase "series-rb4nx: watch state is scoped to the default session; another session's watches do not count" <| fun _ ->
             use conn = newConn ()
-            seedSeries conn "alt-session-show" 504 None [ mkSeason 1 3 ]
+            seedSeries conn "alt-session-show" 504 None [ mkSeason 1 5 ]
             createRewatchSession conn "alt-session-show" "with-bob"
-            markWatched conn "alt-session-show" "with-bob" 1 2 "2024-06-01"
+            // default session ("default") watched ep 1 only; with-bob watched 1..4
+            markWatched conn "alt-session-show" "default" 1 1 "2024-05-01"
+            for e in 1 .. 4 do markWatched conn "alt-session-show" "with-bob" 1 e "2024-06-01"
 
             let dto = SeriesProjection.getDashboardSeriesNextUp conn None |> List.find (fun r -> r.Slug = "alt-session-show")
-            Expect.equal dto.CurrentSeasonWatched [ false; true; false ] "episode 2, watched only under 'with-bob', still counts as watched — distinct across all rewatch sessions"
-            Expect.equal dto.SeasonsTouched [ true ] "season 1 is touched by the with-bob session's watch"
+            Expect.equal dto.CurrentSeasonWatched [ true; false; false; false; false ] "only the default session's episode 1 is watched"
+            Expect.equal dto.NextUpEpisode 2 "Next Up follows the default session's frontier, not bob's"
+            Expect.equal dto.WatchedEpisodeCount 1 "watched count is the default session's"
+            Expect.equal dto.CurrentSeasonNextUpIndex (Some 1) "index follows the default session"
+
+        testCase "series-rb4nx: the DTO carries every session (default, named, solo) with its own scoped fields" <| fun _ ->
+            use conn = newConn ()
+            seedSeries conn "three-session-show" 506 None [ mkSeason 1 3 ]
+            seedFriend conn "bob" "Bob Builder" (Some "friends/bob.jpg")
+            seedFriend conn "dana" "Dana" None
+            seedFriend conn "erin" "Erin Default" (Some "friends/erin.jpg")
+            addSessionFriend conn "three-session-show" "default" "erin"
+            createRewatchSessionWith conn "three-session-show" "with-bob" [ "bob"; "dana" ]
+            createRewatchSession conn "three-session-show" "with-carol"
+            markWatched conn "three-session-show" "with-bob" 1 1 "2024-06-01"
+            markWatched conn "three-session-show" "with-bob" 1 2 "2024-06-02"
+            markWatched conn "three-session-show" "with-carol" 1 1 "2024-07-01"
+            markInFocus conn "three-session-show"
+
+            let dto = SeriesProjection.getDashboardSeriesNextUp conn None |> List.find (fun r -> r.Slug = "three-session-show")
+            Expect.equal (List.length dto.Sessions) 3 "three rewatch sessions"
+            Expect.equal (dto.Sessions |> List.filter (fun s -> s.IsDefault) |> List.length) 1 "exactly one default"
+            Expect.isTrue dto.Sessions.Head.IsDefault "default listed first"
+            let bob = dto.Sessions |> List.find (fun s -> s.RewatchId = "with-bob")
+            let carol = dto.Sessions |> List.find (fun s -> s.RewatchId = "with-carol")
+            let def = dto.Sessions |> List.find (fun s -> s.IsDefault)
+            Expect.equal bob.CurrentSeasonWatched [ true; true; false ] "bob's own dots"
+            Expect.equal bob.NextUpEpisode 3 "bob's Next Up"
+            Expect.equal carol.NextUpEpisode 2 "carol's Next Up"
+            Expect.equal def.NextUpEpisode 1 "default (nothing watched) Next Up is the first episode"
+            Expect.isEmpty carol.Friends "solo session has no friends"
+            Expect.equal (def.Friends |> List.map (fun f -> f.Slug, f.Name, f.ImageRef)) [ "erin", "Erin Default", Some "friends/erin.jpg" ] "default session's friend resolves"
+            Expect.equal (bob.Friends |> List.map (fun f -> f.Slug)) [ "bob"; "dana" ] "bob's friends resolve in order"
+            Expect.equal (bob.Friends |> List.map (fun f -> f.Name)) [ "Bob Builder"; "Dana" ] "names resolve from friend_list"
+            Expect.equal (bob.Friends |> List.map (fun f -> f.ImageRef)) [ Some "friends/bob.jpg"; None ] "image refs resolve"
+            Expect.equal (dto.WatchWithFriends |> List.map (fun f -> f.Slug, f.Name, f.ImageRef)) [ "erin", "Erin Default", Some "friends/erin.jpg" ] "top-level WatchWithFriends is the default session's resolved friends"
+            Expect.notEqual dto.WatchWithFriends bob.Friends "and differs from the non-default session's friends"
+            Expect.equal dto.NextUpEpisode def.NextUpEpisode "top-level fields hold the default session's values"
 
         testCase "a series with no series_episode_cache rows returns CurrentSeasonNumber 0 and empty lists" <| fun _ ->
             use conn = newConn ()

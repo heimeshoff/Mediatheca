@@ -61,7 +61,8 @@ let init () : Model * Cmd<Msg> =
       Achievements = AchievementsNotLoaded
       IsLoading = true
       IsSyncing = false
-      Expanded = None },
+      Expanded = None
+      SelectedSessions = Map.empty },
     Cmd.none
 
 let update (api: IMediathecaApi) (msg: Msg) (model: Model) : Model * Cmd<Msg> =
@@ -126,6 +127,10 @@ let update (api: IMediathecaApi) (msg: Msg) (model: Model) : Model * Cmd<Msg> =
 
     | CollapseCard ->
         { model with Expanded = None }, Cmd.none
+
+    | SelectSeriesSession (slug, rewatchId) ->
+        // View-only: no command, no API call (series-rb4nx).
+        { model with SelectedSessions = SessionSwitch.select slug rewatchId model.SelectedSessions }, Cmd.none
 
     | ExpandedItemsLoaded (card, result) ->
         match model.Expanded with

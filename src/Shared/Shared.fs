@@ -278,7 +278,37 @@ type DashboardStats = {
 
 // Dashboard Tabs
 
+/// series-rb4nx: one rewatch session's view of a dashboard series card —
+/// the friends plus every watch-state/Next Up field scoped to THAT session
+/// only (its own watch records, the same furthest-watched frontier rule
+/// as series-k4zpn). Carried for every session so switching on the client
+/// needs no round trip.
+type DashboardSessionView = {
+    RewatchId: string
+    /// `None` for an unnamed session (e.g. the implicit default).
+    SessionName: string option
+    IsDefault: bool
+    Friends: FriendRef list
+    EpisodeStillRef: string option
+    EpisodeOverview: string option
+    NextUpSeason: int
+    NextUpEpisode: int
+    NextUpTitle: string
+    JellyfinEpisodeId: string option
+    /// Episodes watched in this session only.
+    WatchedEpisodeCount: int
+    CurrentSeasonNumber: int
+    CurrentSeasonWatched: bool list
+    SeasonsTouched: bool list
+    ActiveSeasonIndex: int option
+    CurrentSeasonNextUpIndex: int option
+}
+
 type DashboardSeriesNextUp = {
+    /// series-rb4nx: every rewatch session of the series, default first.
+    /// The card's top-level watch-state/Next Up/friends/`JellyfinEpisodeId`/
+    /// `WatchedEpisodeCount` fields hold the DEFAULT session's values.
+    Sessions: DashboardSessionView list
     Slug: string
     Name: string
     PosterRef: string option

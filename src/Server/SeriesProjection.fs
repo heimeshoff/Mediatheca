@@ -1310,12 +1310,6 @@ module SeriesProjection =
             """ limitClause)
             |> Db.query (fun (rd: IDataReader) ->
                 let slug = rd.ReadString "slug"
-                let friendsJson =
-                    if rd.IsDBNull(rd.GetOrdinal("friends")) then "[]"
-                    else rd.ReadString "friends"
-                let friendSlugs =
-                    Decode.fromString (Decode.list Decode.string) friendsJson
-                    |> Result.defaultValue []
                 let episodeCount =
                     if rd.IsDBNull(rd.GetOrdinal("ec_episode_count")) then 0
                     else rd.ReadInt32 "ec_episode_count"
@@ -1346,7 +1340,7 @@ module SeriesProjection =
                   NextUpTitle =
                     if rd.IsDBNull(rd.GetOrdinal("nu_title")) then ""
                     else rd.ReadString "nu_title"
-                  WatchWithFriends = resolveFriendRefs conn friendSlugs
+                  WatchWithFriends = []
                   InFocus = rd.ReadInt32 "in_focus" <> 0
                   IsFinished = isFinished
                   IsAbandoned = rd.ReadInt32 "abandoned" = 1
@@ -1374,95 +1368,192 @@ module SeriesProjection =
                   CurrentSeasonWatched = []
                   SeasonsTouched = []
                   ActiveSeasonIndex = None
-                  CurrentSeasonNextUpIndex = None }
+                  CurrentSeasonNextUpIndex = None
+                  Sessions = [] }
             )
 
         let slugs = rows |> List.map (fun r -> r.Slug) |> List.distinct
 
-        // Structure: every cached (season, episode) for the series on this
-        // page. `series_episode_cache` is the sole structure source here —
-        // its absence for a slug is exactly the "no cache data at all" case
-        // the empty-lists fallback below covers.
-        let episodesBySlug =
-            if List.isEmpty slugs then
-                Map.empty
-            else
-                let slugParams = slugs |> List.mapi (fun i s -> sprintf "slug%d" i, SqlType.String s)
-                let inClause = slugParams |> List.map (fun (name, _) -> "@" + name) |> String.concat ", "
-                conn
-                |> Db.newCommand (sprintf
-                    "SELECT series_slug, season_number, episode_number FROM series_episode_cache WHERE series_slug IN (%s) ORDER BY series_slug, season_number, episode_number"
-                    inClause)
-                |> Db.setParams slugParams
-                |> Db.query (fun (rd: IDataReader) ->
-                    rd.ReadString "series_slug", (rd.ReadInt32 "season_number", rd.ReadInt32 "episode_number"))
-                |> List.groupBy fst
-                |> List.map (fun (slug, xs) -> slug, xs |> List.map snd)
-                |> Map.ofList
+        if List.isEmpty slugs then rows else
 
-        // Watch state: (slug, season, episode) watched under ANY rewatch
-        // session — DISTINCT, same "any session counts" rule
-        // `recalculateProgress` uses at SeriesProjection.fs:204-209.
-        let watchedBySlug =
-            if List.isEmpty slugs then
-                Set.empty
+        let slugParams = slugs |> List.mapi (fun i s -> sprintf "slug%d" i, SqlType.String s)
+        let inClause = slugParams |> List.map (fun (name, _) -> "@" + name) |> String.concat ", "
+
+        // Structure + Next Up payload: every cached episode for the series on
+        // this page, with the fields the Next Up episode needs. One grouped
+        // query over the whole slug set (no per-series round trip).
+        let episodesBySlug =
+            conn
+            |> Db.newCommand (sprintf
+                "SELECT series_slug, season_number, episode_number, name, overview, still_ref FROM series_episode_cache WHERE series_slug IN (%s) ORDER BY series_slug, season_number, episode_number"
+                inClause)
+            |> Db.setParams slugParams
+            |> Db.query (fun (rd: IDataReader) ->
+                let opt (col: string) =
+                    if rd.IsDBNull(rd.GetOrdinal(col)) then None else Some (rd.ReadString col)
+                rd.ReadString "series_slug",
+                ((rd.ReadInt32 "season_number", rd.ReadInt32 "episode_number"),
+                 ((match opt "name" with Some n -> n | None -> ""), opt "overview", opt "still_ref")))
+            |> List.groupBy fst
+            |> List.map (fun (slug, xs) -> slug, xs |> List.map snd)
+            |> Map.ofList
+
+        // Watch state per (slug, rewatch session) — series-rb4nx: scoped to
+        // ONE session, no longer the union across sessions.
+        let watchedBySession =
+            conn
+            |> Db.newCommand (sprintf
+                "SELECT DISTINCT series_slug, rewatch_id, season_number, episode_number FROM series_episode_progress WHERE series_slug IN (%s)"
+                inClause)
+            |> Db.setParams slugParams
+            |> Db.query (fun (rd: IDataReader) ->
+                (rd.ReadString "series_slug", rd.ReadString "rewatch_id"),
+                (rd.ReadInt32 "season_number", rd.ReadInt32 "episode_number"))
+            |> List.groupBy fst
+            |> List.map (fun (k, xs) -> k, xs |> List.map snd |> Set.ofList)
+            |> Map.ofList
+
+        // Every rewatch session of every series, default first.
+        let sessionsBySlug =
+            conn
+            |> Db.newCommand (sprintf
+                "SELECT series_slug, rewatch_id, name, is_default, friends FROM series_rewatch_sessions WHERE series_slug IN (%s) ORDER BY series_slug, is_default DESC, rewatch_id"
+                inClause)
+            |> Db.setParams slugParams
+            |> Db.query (fun (rd: IDataReader) ->
+                let friendSlugs =
+                    Decode.fromString (Decode.list Decode.string) (rd.ReadString "friends")
+                    |> Result.defaultValue []
+                rd.ReadString "series_slug",
+                (rd.ReadString "rewatch_id",
+                 (if rd.IsDBNull(rd.GetOrdinal("name")) then None else Some (rd.ReadString "name")),
+                 rd.ReadInt32 "is_default" <> 0,
+                 friendSlugs))
+            |> List.groupBy fst
+            |> List.map (fun (slug, xs) -> slug, xs |> List.map snd)
+            |> Map.ofList
+
+        let jellyfinIds =
+            conn
+            |> Db.newCommand (sprintf
+                "SELECT series_slug, season_number, episode_number, jellyfin_id FROM jellyfin_episode WHERE series_slug IN (%s)"
+                inClause)
+            |> Db.setParams slugParams
+            |> Db.query (fun (rd: IDataReader) ->
+                (rd.ReadString "series_slug", rd.ReadInt32 "season_number", rd.ReadInt32 "episode_number"),
+                rd.ReadString "jellyfin_id")
+            |> Map.ofList
+
+        // One friend lookup for the whole page, resolved in memory.
+        // Skipped entirely when no session has friends (every solo case),
+        // as `resolveFriendRefs` always did.
+        let anyFriends =
+            sessionsBySlug |> Map.exists (fun _ xs -> xs |> List.exists (fun (_, _, _, fs) -> not (List.isEmpty fs)))
+        let friendMap =
+            if not anyFriends then Map.empty
             else
-                let slugParams = slugs |> List.mapi (fun i s -> sprintf "slug%d" i, SqlType.String s)
-                let inClause = slugParams |> List.map (fun (name, _) -> "@" + name) |> String.concat ", "
                 conn
-                |> Db.newCommand (sprintf
-                    "SELECT DISTINCT series_slug, season_number, episode_number FROM series_episode_progress WHERE series_slug IN (%s)"
-                    inClause)
-                |> Db.setParams slugParams
+                |> Db.newCommand "SELECT slug, name, image_ref FROM friend_list"
                 |> Db.query (fun (rd: IDataReader) ->
-                    rd.ReadString "series_slug", rd.ReadInt32 "season_number", rd.ReadInt32 "episode_number")
-                |> Set.ofList
+                    rd.ReadString "slug",
+                    (rd.ReadString "name",
+                     if rd.IsDBNull(rd.GetOrdinal("image_ref")) then None
+                     else Some (rd.ReadString "image_ref")))
+                |> Map.ofList
+        let friendRefsOf (friendSlugs: string list) : Mediatheca.Shared.FriendRef list =
+            friendSlugs
+            |> List.map (fun s ->
+                let name, imageRef = friendMap |> Map.tryFind s |> Option.defaultValue (s, None)
+                { Mediatheca.Shared.FriendRef.Slug = s
+                  Name = name
+                  ImageRef = imageRef })
 
         rows
         |> List.map (fun dto ->
-            match episodesBySlug |> Map.tryFind dto.Slug with
-            | None | Some [] -> dto
-            | Some episodes ->
-                let seasonNumbers = episodes |> List.map fst |> List.distinct |> List.sort
+            let episodeRows = episodesBySlug |> Map.tryFind dto.Slug |> Option.defaultValue []
+            let episodes = episodeRows |> List.map fst
+            let seasonNumbers = episodes |> List.map fst |> List.distinct |> List.sort
+            let sessionRows =
+                match sessionsBySlug |> Map.tryFind dto.Slug with
+                | Some (_ :: _ as xs) -> xs
+                | _ -> [ "default", None, true, [] ]
+
+            let viewOf (rewatchId: string, name: string option, isDefault: bool, friendSlugs: string list)
+                : Mediatheca.Shared.DashboardSessionView =
+                let watched =
+                    watchedBySession |> Map.tryFind (dto.Slug, rewatchId) |> Option.defaultValue Set.empty
+                // series-k4zpn frontier rule, limited to this session's records.
+                let nextUp =
+                    let frontier = if Set.isEmpty watched then None else Some (Set.maxElement watched)
+                    episodeRows
+                    |> List.tryFind (fun (key, _) ->
+                        not (Set.contains key watched)
+                        && (match frontier with
+                            | None -> true
+                            | Some f -> key > f))
+                let nuSeason, nuEpisode, nuTitle, nuOverview, nuStill =
+                    match nextUp with
+                    | Some ((s, e), (title, overview, still)) ->
+                        s, e, title,
+                        (overview |> Option.filter (fun o -> not (System.String.IsNullOrWhiteSpace o))),
+                        still
+                    | None -> 0, 0, "", None, None
                 let currentSeasonNumber =
-                    if dto.NextUpSeason <> 0 then dto.NextUpSeason else List.max seasonNumbers
+                    if nuSeason <> 0 then nuSeason
+                    elif List.isEmpty seasonNumbers then 0
+                    else List.max seasonNumbers
                 let currentSeasonEpisodes =
                     episodes
                     |> List.filter (fun (s, _) -> s = currentSeasonNumber)
                     |> List.map snd
                     |> List.sort
-                let currentSeasonWatched =
+                { RewatchId = rewatchId
+                  SessionName = name
+                  IsDefault = isDefault
+                  Friends = friendRefsOf friendSlugs
+                  EpisodeStillRef = nuStill
+                  EpisodeOverview = nuOverview
+                  NextUpSeason = nuSeason
+                  NextUpEpisode = nuEpisode
+                  NextUpTitle = nuTitle
+                  JellyfinEpisodeId =
+                    if nuSeason = 0 then None
+                    else jellyfinIds |> Map.tryFind (dto.Slug, nuSeason, nuEpisode)
+                  WatchedEpisodeCount = Set.count watched
+                  CurrentSeasonNumber = currentSeasonNumber
+                  CurrentSeasonWatched =
                     currentSeasonEpisodes
-                    |> List.map (fun ep -> watchedBySlug |> Set.contains (dto.Slug, currentSeasonNumber, ep))
-                // Position, not `NextUpEpisode - 1`: the episode row is one
-                // segment per cached episode in sorted order, and episode
-                // numbers need not start at 1 or run contiguously.
-                let currentSeasonNextUpIndex =
-                    if dto.NextUpSeason = currentSeasonNumber && dto.NextUpSeason <> 0 then
-                        currentSeasonEpisodes |> List.tryFindIndex (fun ep -> ep = dto.NextUpEpisode)
-                    else
-                        None
-                let seasonsTouched =
+                    |> List.map (fun ep -> Set.contains (currentSeasonNumber, ep) watched)
+                  SeasonsTouched =
                     seasonNumbers
-                    |> List.map (fun sn ->
-                        watchedBySlug |> Set.exists (fun (slug, s, _) -> slug = dto.Slug && s = sn))
-                // Same "position, not number" rule as the episode index: the
-                // rail has one line per cached season in sorted order, and
-                // season numbers need not start at 1 (specials) or run
-                // contiguously. Gated on there being a Next Up at all — with
-                // nothing left to watch there is no active season, only the
-                // highest-season fallback `CurrentSeasonNumber` names.
-                let activeSeasonIndex =
-                    if dto.NextUpSeason <> 0 then
-                        seasonNumbers |> List.tryFindIndex (fun sn -> sn = currentSeasonNumber)
-                    else
-                        None
-                { dto with
-                    CurrentSeasonNumber = currentSeasonNumber
-                    CurrentSeasonWatched = currentSeasonWatched
-                    SeasonsTouched = seasonsTouched
-                    ActiveSeasonIndex = activeSeasonIndex
-                    CurrentSeasonNextUpIndex = currentSeasonNextUpIndex }
+                    |> List.map (fun sn -> watched |> Set.exists (fun (s, _) -> s = sn))
+                  // Position, not number: one rail line per cached season in
+                  // sorted order; episode dots likewise (numbers may be gappy).
+                  ActiveSeasonIndex =
+                    if nuSeason <> 0 then seasonNumbers |> List.tryFindIndex (fun sn -> sn = currentSeasonNumber)
+                    else None
+                  CurrentSeasonNextUpIndex =
+                    if nuSeason <> 0 && nuSeason = currentSeasonNumber then
+                        currentSeasonEpisodes |> List.tryFindIndex (fun ep -> ep = nuEpisode)
+                    else None }
+
+            let sessions = sessionRows |> List.map viewOf
+            let d = sessions |> List.find (fun v -> v.IsDefault)
+            { dto with
+                Sessions = sessions
+                WatchWithFriends = d.Friends
+                EpisodeStillRef = d.EpisodeStillRef
+                EpisodeOverview = d.EpisodeOverview
+                NextUpSeason = d.NextUpSeason
+                NextUpEpisode = d.NextUpEpisode
+                NextUpTitle = d.NextUpTitle
+                JellyfinEpisodeId = d.JellyfinEpisodeId
+                WatchedEpisodeCount = d.WatchedEpisodeCount
+                CurrentSeasonNumber = d.CurrentSeasonNumber
+                CurrentSeasonWatched = d.CurrentSeasonWatched
+                SeasonsTouched = d.SeasonsTouched
+                ActiveSeasonIndex = d.ActiveSeasonIndex
+                CurrentSeasonNextUpIndex = d.CurrentSeasonNextUpIndex }
         )
 
     /// series-q8jwc: same composition as `getAll` (`TmdbRating` from

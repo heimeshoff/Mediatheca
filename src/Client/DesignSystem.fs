@@ -861,10 +861,23 @@ type NextEpisodeHeroFriend = {
     Name: string
     /// Link target for the friend's detail page — a real href for link
     /// semantics (hover, middle-click, copy-link).
-    Href: string
+    /// `None` for the neutral "You" placeholder avatar (series-rb4nx), which
+    /// has no page to link to.
+    Href: string option
     /// SPA navigation to the friend's page, invoked on click after the
     /// component cancels the default navigation and the card click-through.
     OnClick: unit -> unit
+}
+
+/// series-rb4nx: another rewatch session of the same series, offered on the
+/// hero card's avatar stack. Revealed on hover (or tap/focus on touch) as its
+/// own avatar group with a muted ring; clicking selects it (view-only).
+type NextEpisodeHeroSession = {
+    Key: string
+    /// Tooltip / accessible label, e.g. the session's name or its people.
+    Label: string
+    Avatars: NextEpisodeHeroFriend list
+    OnSelect: unit -> unit
 }
 
 type NextEpisodeHeroCardProps = {
@@ -876,6 +889,9 @@ type NextEpisodeHeroCardProps = {
     PosterRef: string option
     Progress: SeriesProgressProps
     WatchedWith: NextEpisodeHeroFriend list
+    /// series-rb4nx: the series' OTHER rewatch sessions (empty with a single
+    /// session — hovering then reveals nothing).
+    OtherSessions: NextEpisodeHeroSession list
     /// Fully-rendered, self-positioned (`absolute top-3 right-3 ...`) Jellyfin
     /// play button, or `None` when the episode isn't on Jellyfin. Rendered as-is
     /// by the caller so this module doesn't need to know about icons/URLs.
@@ -925,32 +941,92 @@ let nextEpisodeHeroCard (props: NextEpisodeHeroCardProps) : ReactElement =
             // photographic backdrop rather than the specimen's flat page
             // background; a dark ring reads muddy there. Card-local adaptation,
             // noted in the intelligence BC README per design-system-001.
+            // series-rb4nx: the stack shows the DISPLAYED session's people (a
+            // solo session shows a "You" placeholder, so there is always
+            // something to hover). Other sessions appear below it as muted-ring
+            // avatar groups on hover / focus-within (tap on touch devices).
+            let avatar (ring: string) (friend: NextEpisodeHeroFriend) =
+                let inner =
+                    match friend.ImageRef with
+                    | Some img ->
+                        Html.img [
+                            prop.src $"/images/{img}"
+                            prop.alt friend.Name
+                            prop.className "w-full h-full object-cover"
+                        ]
+                    | None ->
+                        Html.div [
+                            prop.className "w-full h-full bg-line flex items-center justify-center text-sm font-sans text-ink-secondary"
+                            prop.text (friend.Name.Substring(0, 1).ToUpper())
+                        ]
+                match friend.Href with
+                | Some href ->
+                    Html.a [
+                        prop.key friend.Name
+                        prop.href href
+                        prop.title friend.Name
+                        prop.onClick (fun e ->
+                            e.preventDefault()
+                            e.stopPropagation()
+                            friend.OnClick())
+                        prop.className ("w-10 h-10 rounded-full ring-2 overflow-hidden cursor-pointer " + ring)
+                        prop.children [ inner ]
+                    ]
+                | None ->
+                    Html.div [
+                        prop.key friend.Name
+                        prop.title friend.Name
+                        prop.className ("w-10 h-10 rounded-full ring-2 overflow-hidden " + ring)
+                        prop.children [ inner ]
+                    ]
             if not props.WatchedWith.IsEmpty then
                 Html.div [
-                    prop.className "absolute top-3 left-3 z-10 flex items-center -space-x-3"
+                    prop.className "absolute top-3 left-3 z-10 flex flex-col gap-2 group/sessions"
+                    prop.tabIndex 0
                     prop.children [
-                        for friend in props.WatchedWith do
-                            Html.a [
-                                prop.key friend.Name
-                                prop.href friend.Href
-                                prop.title friend.Name
-                                prop.onClick (fun e ->
-                                    e.preventDefault()
-                                    e.stopPropagation()
-                                    friend.OnClick())
-                                prop.className "w-10 h-10 rounded-full ring-2 ring-white/30 overflow-hidden cursor-pointer"
+                        Html.div [
+                            prop.className "flex items-center -space-x-3"
+                            prop.children [
+                                for friend in props.WatchedWith do avatar "ring-white/30" friend
+                            ]
+                        ]
+                        if not props.OtherSessions.IsEmpty then
+                            Html.div [
+                                prop.className "hidden group-hover/sessions:flex group-focus-within/sessions:flex flex-col gap-2"
                                 prop.children [
-                                    match friend.ImageRef with
-                                    | Some img ->
-                                        Html.img [
-                                            prop.src $"/images/{img}"
-                                            prop.alt friend.Name
-                                            prop.className "w-full h-full object-cover"
-                                        ]
-                                    | None ->
-                                        Html.div [
-                                            prop.className "w-full h-full bg-line flex items-center justify-center text-sm font-sans text-ink-secondary"
-                                            prop.text (friend.Name.Substring(0, 1).ToUpper())
+                                    for session in props.OtherSessions do
+                                        Html.button [
+                                            prop.key session.Key
+                                            prop.type'.button
+                                            prop.title session.Label
+                                            prop.ariaLabel ("Show " + session.Label)
+                                            prop.onClick (fun e ->
+                                                e.preventDefault()
+                                                e.stopPropagation()
+                                                session.OnSelect())
+                                            prop.className "flex items-center -space-x-3 opacity-70 hover:opacity-100 cursor-pointer"
+                                            prop.children [
+                                                for friend in session.Avatars do
+                                                    // Muted ring: greyer than the active stack's ring-white/30.
+                                                    Html.span [
+                                                        prop.key friend.Name
+                                                        prop.className "w-10 h-10 rounded-full ring-2 ring-white/10 overflow-hidden block pointer-events-none grayscale-[40%]"
+                                                        prop.children [
+                                                            match friend.ImageRef with
+                                                            | Some img ->
+                                                                Html.img [
+                                                                    prop.src $"/images/{img}"
+                                                                    prop.alt friend.Name
+                                                                    prop.className "w-full h-full object-cover"
+                                                                ]
+                                                            | None ->
+                                                                Html.div [
+                                                                    prop.className "w-full h-full bg-line flex items-center justify-center text-sm font-sans text-ink-secondary"
+                                                                    prop.text (friend.Name.Substring(0, 1).ToUpper())
+                                                                ]
+                                                        ]
+                                                    ]
+                                            ]
                                         ]
                                 ]
                             ]

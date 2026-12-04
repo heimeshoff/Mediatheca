@@ -1,6 +1,8 @@
 module Mediatheca.Client.Pages.Dashboard.Types
 
 open Mediatheca.Shared
+open Feliz.Router
+open Mediatheca.Client
 
 type DashboardTab =
     | All
@@ -101,6 +103,10 @@ type Model = {
     IsSyncing: bool
     /// The one card currently grown over the active tab's area, if any.
     Expanded: ExpandedCard option
+    /// series-rb4nx: view-only, per-series choice of which rewatch session a
+    /// dashboard series card displays (series slug -> rewatch id). Absent =
+    /// the default session. Never sent to the server; reset on page reload.
+    SelectedSessions: Map<string, string>
 }
 
 type Msg =
@@ -117,6 +123,62 @@ type Msg =
     | Open_search_modal
     | ExpandCard of DashboardCard
     | CollapseCard
+    /// series-rb4nx: switch a series card to another rewatch session (client state only).
+    | SelectSeriesSession of seriesSlug: string * rewatchId: string
     /// Tagged with the card it was fetched for, so a reply that lands after a
     /// collapse or after another card took over is dropped, not applied.
     | ExpandedItemsLoaded of DashboardCard * Result<DashboardCardItems, string>
+
+module SessionSwitch =
+    /// The session a card displays: the selected one if the series still has
+    /// it, otherwise the default (or the first, for a payload without sessions).
+    let displayed (selected: Map<string, string>) (item: DashboardSeriesNextUp) : DashboardSessionView option =
+        let chosen =
+            selected
+            |> Map.tryFind item.Slug
+            |> Option.bind (fun id -> item.Sessions |> List.tryFind (fun s -> s.RewatchId = id))
+        match chosen with
+        | Some s -> Some s
+        | None -> item.Sessions |> List.tryFind (fun s -> s.IsDefault)
+
+    /// The card item with the displayed session's values overlaid onto the
+    /// top-level watch-state/Next Up/friends fields. Initial state (nothing
+    /// selected) is the default session, whose values already fill those
+    /// fields.
+    let apply (selected: Map<string, string>) (item: DashboardSeriesNextUp) : DashboardSeriesNextUp =
+        match displayed selected item with
+        | None -> item
+        | Some s ->
+            { item with
+                WatchWithFriends = s.Friends
+                EpisodeStillRef = s.EpisodeStillRef
+                EpisodeOverview = s.EpisodeOverview
+                NextUpSeason = s.NextUpSeason
+                NextUpEpisode = s.NextUpEpisode
+                NextUpTitle = s.NextUpTitle
+                JellyfinEpisodeId = s.JellyfinEpisodeId
+                WatchedEpisodeCount = s.WatchedEpisodeCount
+                CurrentSeasonNumber = s.CurrentSeasonNumber
+                CurrentSeasonWatched = s.CurrentSeasonWatched
+                SeasonsTouched = s.SeasonsTouched
+                ActiveSeasonIndex = s.ActiveSeasonIndex
+                CurrentSeasonNextUpIndex = s.CurrentSeasonNextUpIndex }
+
+    /// Pure selection update: records the chosen session for this series. The
+    /// default session is stored like any other (`displayed` resolves it).
+    let select (seriesSlug: string) (rewatchId: string) (selected: Map<string, string>) : Map<string, string> =
+        Map.add seriesSlug rewatchId selected
+
+    /// series-rb4nx: friends -> hero-card avatars. A solo session (no friends)
+    /// shows exactly one neutral "You" placeholder with no link; otherwise one
+    /// avatar per friend linking to the friend's page.
+    let avatarsOf (friends: FriendRef list) : DesignSystem.NextEpisodeHeroFriend list =
+        if List.isEmpty friends then
+            [ { DesignSystem.NextEpisodeHeroFriend.ImageRef = None; Name = "You"; Href = None; OnClick = ignore } ]
+        else
+            friends
+            |> List.map (fun f ->
+                { DesignSystem.NextEpisodeHeroFriend.ImageRef = f.ImageRef
+                  Name = f.Name
+                  Href = Some (Router.format ("friends", f.Slug))
+                  OnClick = fun () -> Router.navigate ("friends", f.Slug) })
