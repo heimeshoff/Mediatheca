@@ -1,7 +1,7 @@
 ---
 id: games-s7m2k
 title: Similar games, server side — a Steam-linked game's "More like this" list is fetched on demand, cached, and served with each entry marked as in the library or not
-status: todo
+status: doing
 type: feature
 context: games
 created: 2026-12-04

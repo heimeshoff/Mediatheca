@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 12:24 -- Batch started: [games-s7m2k]
+
+**Type:** Work / Batch start
+**Tasks:** games-s7m2k - Similar games, server side — a Steam-linked game's "More like this" list is fetched on demand, cached, and served with each entry marked as in the library or not
+**Parallel:** no (1 worker — games-h4xqd held back: depends_on games-s7m2k)
+
+---
+
 ## 2026-12-04 12:24 -- Task verified and completed: series-rb4nx - Dashboard series card shows the default rewatch session instead of all sessions combined (yellow season rail, episode dots, Next Up, Play). Hovering the friend avatars shows the series' other sessions as greyer rings, and clicking one switches the card to that session for this view only.
 
 **Type:** Work / Task completion
