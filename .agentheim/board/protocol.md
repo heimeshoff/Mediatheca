@@ -5,6 +5,19 @@ Newest entries on top.
 
 ---
 
+## 2026-12-04 19:55 -- Task verified and completed: integration-c115e - Spike — use live IGDB calls with Marco's Twitch credentials to check how good IGDB's similar_games lists are for about 5 of his retro games, whether RomM exposes the IGDB id it matched, and the working external_games query for Steam ids. The result decides whether integration-g9wtb is built or dismissed.
+
+**Type:** Work / Task completion
+**Task:** integration-c115e - Spike — use live IGDB calls with Marco's Twitch credentials to check how good IGDB's similar_games lists are for about 5 of his retro games, whether RomM exposes the IGDB id it matched, and the working external_games query for Steam ids. The result decides whether integration-g9wtb is built or dismissed.
+**Summary:** IGDB spike — RomM exposes igdb_id, similar_games lists good for franchises and mixed otherwise, ~10% Steam coverage; recommend building integration-g9wtb in a narrowed form
+**Duration:** 9m
+**Verification:** PASS (iteration 1)
+**Files changed:** 0
+**Tests added:** 0
+**ADRs written:** none
+
+---
+
 ## 2026-12-04 19:51 -- Batch started: [integration-c115e]
 
 **Type:** Work / Batch start
