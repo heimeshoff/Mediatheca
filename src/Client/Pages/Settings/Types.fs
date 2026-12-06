@@ -141,6 +141,16 @@ type Model = {
     // play sessions. `RomMTokenInput` mirrors `AudibleAuthFileInput` -- a
     // masked token is never round-tripped back for the input to start
     // from, so a save clears it back to "".
+    // IGDB credential (integration-trwd7): the secret input is write-only,
+    // the server only says whether one is stored.
+    IgdbClientId: string
+    IgdbClientIdInput: string
+    IgdbSecretInput: string
+    IgdbSecretConfigured: bool
+    IsSavingIgdb: bool
+    IgdbSaveResult: Result<unit, string> option
+    IsTestingIgdb: bool
+    IgdbTestResult: Result<string, string> option
     RomMBaseUrl: string
     RomMBaseUrlInput: string
     RomMTokenInput: string
@@ -302,6 +312,15 @@ type Msg =
     | Audible_import_completed of Result<AudibleImportResult, string>
     | Sync_audible_progress_now
     | Audible_progress_sync_completed of Result<AudibleProgressSyncResult, string>
+    // IGDB credential (integration-trwd7)
+    | Load_igdb_settings
+    | Igdb_settings_loaded of IgdbSettingsDto
+    | Igdb_client_id_input_changed of string
+    | Igdb_secret_input_changed of string
+    | Save_igdb_settings
+    | Igdb_save_result of Result<unit, string>
+    | Test_igdb_connection
+    | Igdb_test_result of Result<string, string>
     // RomM Integration (integration-jkbm1, ADR-0088/ADR-0078)
     | Load_romm_settings
     | RomM_settings_loaded of RomMSettingsDto

@@ -285,6 +285,14 @@ let init () : Model * Cmd<Msg> =
       AudibleLastSync = None
       AudibleLastSyncResult = None
       AudibleLibraryImportedAt = None
+      IgdbClientId = ""
+      IgdbClientIdInput = ""
+      IgdbSecretInput = ""
+      IgdbSecretConfigured = false
+      IsSavingIgdb = false
+      IgdbSaveResult = None
+      IsTestingIgdb = false
+      IgdbTestResult = None
       RomMBaseUrl = ""
       RomMBaseUrlInput = ""
       RomMTokenInput = ""
@@ -319,7 +327,7 @@ let init () : Model * Cmd<Msg> =
       JobsSectionLoaded = false
       SurgerySectionOpen = false
       SurgerySectionLoaded = false },
-    Cmd.batch [ Cmd.ofMsg Load_tmdb_key; Cmd.ofMsg Load_rawg_key; Cmd.ofMsg Load_steam_key; Cmd.ofMsg Load_steam_id; Cmd.ofMsg Load_steam_family_token; Cmd.ofMsg Load_steam_family_members; Cmd.ofMsg Load_friends; Cmd.ofMsg Load_jellyfin_settings; Cmd.ofMsg Load_qbittorrent_settings; Cmd.ofMsg Load_audible_status; Cmd.ofMsg Load_audible_sync_status; Cmd.ofMsg Load_romm_settings; Cmd.ofMsg Load_playtime_sync_status; Cmd.ofMsg Load_jellyfin_sync_status; Cmd.ofMsg Load_steam_family_last_sync; Cmd.ofMsg Load_steam_api_key_last_error; Cmd.ofMsg Load_steam_family_last_result ]
+    Cmd.batch [ Cmd.ofMsg Load_tmdb_key; Cmd.ofMsg Load_rawg_key; Cmd.ofMsg Load_steam_key; Cmd.ofMsg Load_steam_id; Cmd.ofMsg Load_steam_family_token; Cmd.ofMsg Load_steam_family_members; Cmd.ofMsg Load_friends; Cmd.ofMsg Load_jellyfin_settings; Cmd.ofMsg Load_qbittorrent_settings; Cmd.ofMsg Load_audible_status; Cmd.ofMsg Load_audible_sync_status; Cmd.ofMsg Load_romm_settings; Cmd.ofMsg Load_igdb_settings; Cmd.ofMsg Load_playtime_sync_status; Cmd.ofMsg Load_jellyfin_sync_status; Cmd.ofMsg Load_steam_family_last_sync; Cmd.ofMsg Load_steam_api_key_last_error; Cmd.ofMsg Load_steam_family_last_result ]
 
 let update (api: IMediathecaApi) (adminApi: IAdminApi) (msg: Msg) (model: Model) : Model * Cmd<Msg> =
     match msg with
@@ -869,6 +877,46 @@ let update (api: IMediathecaApi) (adminApi: IAdminApi) (msg: Msg) (model: Model)
             AudibleProgressSyncResult = Some result
             AudibleLastError = audibleLastError },
         Cmd.ofMsg Load_audible_sync_status
+
+    // IGDB credential (integration-trwd7)
+    | Load_igdb_settings ->
+        model, Cmd.OfAsync.perform api.getIgdbSettings () Igdb_settings_loaded
+
+    | Igdb_settings_loaded settings ->
+        { model with
+            IgdbClientId = settings.ClientId
+            IgdbClientIdInput = settings.ClientId
+            IgdbSecretConfigured = settings.SecretConfigured },
+        Cmd.none
+
+    | Igdb_client_id_input_changed value ->
+        { model with IgdbClientIdInput = value; IgdbSaveResult = None }, Cmd.none
+
+    | Igdb_secret_input_changed value ->
+        { model with IgdbSecretInput = value; IgdbSaveResult = None }, Cmd.none
+
+    | Save_igdb_settings ->
+        let request: SetIgdbSettingsRequest =
+            { ClientId = model.IgdbClientIdInput
+              ClientSecret = if model.IgdbSecretInput = "" then None else Some model.IgdbSecretInput }
+        { model with IsSavingIgdb = true; IgdbSaveResult = None },
+        Cmd.OfAsync.either api.setIgdbSettings request
+            Igdb_save_result
+            (fun ex -> Igdb_save_result (Error ex.Message))
+
+    | Igdb_save_result result ->
+        let secretInput = match result with Ok () -> "" | Error _ -> model.IgdbSecretInput
+        let cmd = match result with Ok () -> Cmd.ofMsg Load_igdb_settings | Error _ -> Cmd.none
+        { model with IsSavingIgdb = false; IgdbSaveResult = Some result; IgdbSecretInput = secretInput }, cmd
+
+    | Test_igdb_connection ->
+        { model with IsTestingIgdb = true; IgdbTestResult = None },
+        Cmd.OfAsync.either api.testIgdbConnection ()
+            Igdb_test_result
+            (fun ex -> Igdb_test_result (Error ex.Message))
+
+    | Igdb_test_result result ->
+        { model with IsTestingIgdb = false; IgdbTestResult = Some result }, Cmd.none
 
     // RomM Integration (integration-jkbm1, ADR-0088/ADR-0078)
     | Load_romm_settings ->

@@ -2053,6 +2053,84 @@ let private rommDetail (model: Model) (dispatch: Msg -> unit) =
         ]
     ]
 
+// ── IGDB Detail ──
+
+/// integration-trwd7: Twitch client id + secret (masked, never round-tripped
+/// back -- same convention as the RomM token), Save and Test connection.
+let private igdbDetail (model: Model) (dispatch: Msg -> unit) =
+    Html.div [
+        prop.children [
+            Html.p [
+                prop.className "text-base-content/70 mb-4 text-sm"
+                prop.text "Optional. A Twitch developer application's client id and secret unlock IGDB as a similar-games source."
+            ]
+            Html.div [
+                prop.className "form-control mb-4"
+                prop.children [
+                    Daisy.label [ prop.className "label"; prop.children [ Html.span [ prop.className "label-text"; prop.text "Client ID" ] ] ]
+                    Daisy.input [
+                        prop.className "w-full"
+                        prop.type' "text"
+                        prop.value model.IgdbClientIdInput
+                        prop.onChange (Igdb_client_id_input_changed >> dispatch)
+                    ]
+                ]
+            ]
+            Html.div [
+                prop.className "form-control mb-4"
+                prop.children [
+                    Daisy.label [
+                        prop.className "label"
+                        prop.children [
+                            Html.span [
+                                prop.className "label-text"
+                                prop.text (if model.IgdbSecretConfigured then "Client Secret (leave blank to keep current)" else "Client Secret")
+                            ]
+                        ]
+                    ]
+                    Daisy.input [
+                        prop.className "w-full"
+                        prop.type' "password"
+                        prop.placeholder (if model.IgdbSecretConfigured then "••••••••" else "")
+                        prop.value model.IgdbSecretInput
+                        prop.onChange (Igdb_secret_input_changed >> dispatch)
+                    ]
+                ]
+            ]
+            feedbackAlert (model.IgdbSaveResult |> Option.map (Result.map (fun () -> "Settings saved") >> Result.mapError id))
+            feedbackAlert model.IgdbTestResult
+            Html.div [
+                prop.className "flex gap-2 mb-4"
+                prop.children [
+                    Daisy.button.button [
+                        button.primary
+                        button.sm
+                        if model.IsSavingIgdb then button.disabled
+                        prop.onClick (fun _ -> dispatch Save_igdb_settings)
+                        prop.disabled model.IsSavingIgdb
+                        prop.children [
+                            if model.IsSavingIgdb then
+                                Daisy.loading [ loading.spinner; loading.sm ]
+                            Html.text "Save"
+                        ]
+                    ]
+                    Daisy.button.button [
+                        button.ghost
+                        button.sm
+                        if model.IsTestingIgdb then button.disabled
+                        prop.onClick (fun _ -> dispatch Test_igdb_connection)
+                        prop.disabled model.IsTestingIgdb
+                        prop.children [
+                            if model.IsTestingIgdb then
+                                Daisy.loading [ loading.spinner; loading.sm ]
+                            Html.text "Test connection"
+                        ]
+                    ]
+                ]
+            ]
+        ]
+    ]
+
 // ── Main View ──
 
 let view (model: Model) (dispatch: Msg -> unit) =
@@ -2145,6 +2223,14 @@ let view (model: Model) (dispatch: Msg -> unit) =
                         "Nintendo play sessions from a self-hosted RomM instance"
                         (statusBadge (model.RomMTokenConfigured && model.RomMBaseUrl <> "") (if model.RomMTokenConfigured && model.RomMBaseUrl <> "" then "Connected" else "Not configured"))
                         (rommDetail model dispatch)
+
+                    // integration-trwd7: appended after RomM.
+                    integrationCard
+                        Icons.gamepad
+                        "IGDB"
+                        "Similar games from IGDB (optional)"
+                        (statusBadge (model.IgdbClientId <> "" && model.IgdbSecretConfigured) (if model.IgdbClientId <> "" && model.IgdbSecretConfigured then "Connected" else "Not configured"))
+                        (igdbDetail model dispatch)
                 ]
             ]
 

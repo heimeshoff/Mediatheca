@@ -12,8 +12,8 @@ research touching this BC, and concept synthesis pages.
 <!-- task-counts:start -->
 - **Backlog:** 0
 - **Todo:** 1
-- **Doing:** 1
-- **Done:** 38
+- **Doing:** 0
+- **Done:** 39
 <!-- task-counts:end -->
 
 ### Todo
@@ -23,12 +23,12 @@ research touching this BC, and concept synthesis pages.
 
 ### Doing
 <!-- doing-list:start -->
-- **integration-trwd7** — IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401 (feature) — `doing/integration-trwd7-igdb-credential-settings-card-and-twitch-token.md`
 <!-- no tasks in doing -->
 <!-- doing-list:end -->
 
 ### Done (current-month entries live; older months archived verbatim under `done-archive/` — kept for prior-art search, ADR-0039 convention)
 <!-- done-list:start -->
+- **integration-trwd7** — IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401 (feature) — `done/integration-trwd7-igdb-credential-settings-card-and-twitch-token.md`
 - **integration-c115e** — Spike — use live IGDB calls with Marco's Twitch credentials to check how good IGDB's similar_games lists are for about 5 of his retro games, whether RomM exposes the IGDB id it matched, and the working external_games query for Steam ids. The result decides whether integration-g9wtb is built or dismissed. (spike) — `done/integration-c115e-spike-igdb-similar-games-quality-and-id-resolution.md`
 - **integration-q3cg7** — RomM sync fails outright when any play session has a null rom_id — skip orphaned sessions instead of rejecting the whole page (bug) — `done/integration-q3cg7-romm-play-sessions-null-rom-id.md`
 - **integration-t4q7k** — Wire companion-PDF download into the one-time "Import library" bootstrap path (feature) — `done/integration-t4q7k-wire-companion-pdf-download-into-the-one-time-import-library.md`

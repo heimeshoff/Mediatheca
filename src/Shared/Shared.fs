@@ -1156,6 +1156,21 @@ type AudibleSyncStatus = {
 // `AudibleStatus`'s auth-file-configured shape and the qBittorrent card's
 // "the password never leaves the server" convention.
 
+/// integration-trwd7: what Settings -> IGDB shows. The client id is shown
+/// as stored; the client secret never leaves the server -- only whether one
+/// is configured (the masked display).
+type IgdbSettingsDto = {
+    ClientId: string
+    SecretConfigured: bool
+}
+
+/// `IMediathecaApi.setIgdbSettings` -- `ClientSecret = None` keeps the
+/// stored secret (same convention as `SetRomMSettingsRequest.ApiToken`).
+type SetIgdbSettingsRequest = {
+    ClientId: string
+    ClientSecret: string option
+}
+
 type RomMPlatformDto = {
     Id: int
     Name: string
@@ -2248,6 +2263,11 @@ type IMediathecaApi = {
     getAudibleSyncStatus: unit -> Async<AudibleSyncStatus>
     // RomM Integration (integration-jkbm1, ADR-0088/ADR-0078): a self-hosted
     // RomM instance's closed play sessions imported as Games play sessions.
+    // IGDB credential (integration-trwd7): Twitch client id + secret for the
+    // optional IGDB similar-games source; Test connection uses the stored pair.
+    getIgdbSettings: unit -> Async<IgdbSettingsDto>
+    setIgdbSettings: SetIgdbSettingsRequest -> Async<Result<unit, string>>
+    testIgdbConnection: unit -> Async<Result<string, string>>
     getRomMSettings: unit -> Async<RomMSettingsDto>
     setRomMSettings: SetRomMSettingsRequest -> Async<Result<unit, string>>
     /// Live fetch against the SAVED base url/token (for the Settings

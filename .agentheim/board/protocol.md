@@ -5,6 +5,22 @@ Newest entries on top.
 
 ---
 
+## 2026-12-06 14:37 -- Task verified and completed: integration-trwd7 - IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401
+
+**Type:** Work / Task completion
+**Task:** integration-trwd7 - IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401
+**Summary:** IGDB credential Settings card, Twitch app-token provider with cached token and one 401 refresh-retry, and Test connection
+**Duration:** 20m
+**Verification:** PASS (iteration 1)
+**Result source:** sidecar · layout both+sentinel · sidecar present
+**README delta:** README.md §Ubiquitous language: appended-fallback — applyReadmeDelta did not find the section and appended at end of file (under Open questions); conductor moved the "IGDB credential" bullet to the end of ## Ubiquitous language by hand
+**Client checks:** dotnet typecheck clean, 1128/1128 Expecto on main; `npm run test:client` and `vite build` could not run on this machine (the `&` in the repo path breaks vite-plugin-fable's shell-spawned dotnet), so IgdbCard.test.fs was not executed
+**Files changed:** 11
+**Tests added:** 12
+**ADRs written:** none
+
+---
+
 ## 2026-12-04 20:10 -- Batch started: [integration-trwd7]
 
 **Type:** Work / Batch start

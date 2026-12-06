@@ -78,6 +78,8 @@
     <Compile Include="AudibleTests.fs" />
     <Compile Include="AudibleApiTests.fs" />
     <Compile Include="AudibleLibrarySyncTests.fs" />
+    <Compile Include="IgdbTests.fs" />
+    <Compile Include="IgdbApiTests.fs" />
     <Compile Include="RomMTests.fs" />
     <Compile Include="RomMApiTests.fs" />
     <Compile Include="RomMSyncTests.fs" />

@@ -29,6 +29,7 @@
     <Compile Include="DescriptionSanitizer.fs" />
     <Compile Include="Rawg.fs" />
     <Compile Include="Steam.fs" />
+    <Compile Include="Igdb.fs" />
     <Compile Include="RomM.fs" />
     <Compile Include="HowLongToBeat.fs" />
     <Compile Include="Jellyfin.fs" />

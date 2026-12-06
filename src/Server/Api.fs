@@ -2393,6 +2393,7 @@ module Api =
         (projectionHandlers: Projection.ProjectionHandler list)
         : IMediathecaApi =
 
+        let igdbTokenCache = Igdb.createTokenCache ()
         let movieProjections = projectionHandlers
         let friendProjections = projectionHandlers
 
@@ -5873,6 +5874,41 @@ module Api =
                     LastSyncResult = SettingsStore.getSetting conn "audible_last_sync_result"
                     LibraryImportedAt = SettingsStore.getSetting conn "audible_library_imported_at"
                 }
+            }
+
+            // IGDB credential (integration-trwd7): the secret is stored but
+            // never returned -- the DTO only says whether one is configured.
+            getIgdbSettings = fun () -> async {
+                use conn = factory ()
+                let secret = SettingsStore.getSetting conn "igdb_client_secret" |> Option.defaultValue ""
+                return {
+                    ClientId = SettingsStore.getSetting conn "igdb_client_id" |> Option.defaultValue ""
+                    SecretConfigured = not (System.String.IsNullOrWhiteSpace secret)
+                }
+            }
+
+            setIgdbSettings = fun request -> async {
+                use conn = factory ()
+                try
+                    SettingsStore.setSetting conn "igdb_client_id" (request.ClientId.Trim())
+                    match request.ClientSecret with
+                    | Some secret when not (System.String.IsNullOrWhiteSpace secret) ->
+                        SettingsStore.setSetting conn "igdb_client_secret" (secret.Trim())
+                    | _ -> ()
+                    igdbTokenCache.Invalidate()
+                    return Ok ()
+                with ex ->
+                    return Error $"Failed to save IGDB settings: {ex.Message}"
+            }
+
+            testIgdbConnection = fun () -> async {
+                let config : Igdb.IgdbConfig =
+                    use conn = factory ()
+                    { ClientId = SettingsStore.getSetting conn "igdb_client_id" |> Option.defaultValue ""
+                      ClientSecret = SettingsStore.getSetting conn "igdb_client_secret" |> Option.defaultValue "" }
+                match! Igdb.testConnection httpClient igdbTokenCache config with
+                | Ok msg -> return Ok msg
+                | Error e -> return Error (Igdb.describeError e)
             }
 
             // RomM Integration (integration-jkbm1, ADR-0088/ADR-0078): a
