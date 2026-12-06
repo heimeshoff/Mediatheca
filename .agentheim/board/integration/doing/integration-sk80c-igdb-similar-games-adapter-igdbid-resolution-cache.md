@@ -1,7 +1,7 @@
 ---
 id: integration-sk80c
 title: IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out
-status: todo
+status: doing
 type: feature
 context: integration
 created: 2026-12-04

@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-06 14:38 -- Batch started: [integration-sk80c]
+
+**Type:** Work / Batch start
+**Tasks:** integration-sk80c - IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out
+**Parallel:** no (1 worker — the whole ready set; games-wn573 blocked behind it)
+
+---
+
 ## 2026-12-06 14:37 -- Task verified and completed: integration-trwd7 - IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401
 
 **Type:** Work / Task completion
