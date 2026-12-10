@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-10 16:01 -- Batch started: [games-wn573]
+
+**Type:** Work / Batch start
+**Tasks:** games-wn573 - Similar games rail — a not-owned IGDB entry without a Steam appId opens a preview with "Find in RAWG", which opens the game search modal with the name filled in; IGDB entries show their IGDB cover
+**Parallel:** no (1 worker — the whole ready set)
+
+---
+
 ## 2026-12-08 14:03 -- Task verified and completed: integration-sk80c - IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out
 
 **Type:** Work / Task completion

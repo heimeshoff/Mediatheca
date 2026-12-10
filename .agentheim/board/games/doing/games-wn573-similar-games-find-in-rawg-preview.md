@@ -1,7 +1,7 @@
 ---
 id: games-wn573
 title: Similar games rail — a not-owned IGDB entry without a Steam appId opens a preview with "Find in RAWG", which opens the game search modal with the name filled in; IGDB entries show their IGDB cover
-status: todo
+status: doing
 type: feature
 context: games
 created: 2026-12-04
