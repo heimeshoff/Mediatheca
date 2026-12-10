@@ -387,6 +387,19 @@ module MetadataCache =
         // (integration-g9wtb). Covers are hotlinked, not stored. The fetch
         // stamp lives in its own one-row-per-game table so an empty-but-
         // successful list still counts as fetched.
+        // integration-sk80c: the IGDB source needs a nullable steam_app_id, an
+        // igdb_id and a per-game source stamp. SQLite cannot relax NOT NULL in
+        // place, and this tier is re-derivable cache (ADR-0043), so a table
+        // from before this change is simply dropped and refetched on demand.
+        let hasIgdbColumn =
+            conn
+            |> Db.newCommand "SELECT COUNT(*) AS n FROM pragma_table_info('similar_game_cache') WHERE name = 'igdb_id'"
+            |> Db.querySingle (fun (rd: IDataReader) -> rd.ReadInt32 "n")
+            |> Option.defaultValue 0 > 0
+        if not hasIgdbColumn then
+            conn
+            |> Db.newCommand "DROP TABLE IF EXISTS similar_game_cache; DROP TABLE IF EXISTS similar_game_fetch;"
+            |> Db.exec
         conn
         |> Db.newCommand
             """
@@ -394,7 +407,8 @@ module MetadataCache =
                 game_slug          TEXT NOT NULL,
                 position           INTEGER NOT NULL,
                 source             TEXT NOT NULL,
-                steam_app_id       INTEGER NOT NULL,
+                steam_app_id       INTEGER,
+                igdb_id            INTEGER,
                 name               TEXT NOT NULL,
                 short_description  TEXT,
                 release_year       INTEGER,
@@ -404,7 +418,8 @@ module MetadataCache =
             );
             CREATE TABLE IF NOT EXISTS similar_game_fetch (
                 game_slug  TEXT PRIMARY KEY,
-                fetched_at TEXT NOT NULL
+                fetched_at TEXT NOT NULL,
+                source     TEXT NOT NULL
             );
             """
         |> Db.exec
@@ -820,63 +835,83 @@ module MetadataCache =
         | Some "Unsupported" -> Unsupported
         | _ -> Unknown
 
-    /// games-s7m2k: the cached similar-games list for `slug` in Steam's
-    /// order, with the time it was last successfully fetched (None = never).
-    let readSimilarGames (conn: SqliteConnection) (slug: string) : Steam.SimilarSteamItem list * System.DateTime option =
+    /// integration-sk80c: one cached similar-games entry, source-neutral
+    /// (Steam entries carry only `SteamAppId`; IGDB entries carry `IgdbId` and
+    /// an optional `SteamAppId`).
+    type SimilarCacheItem = {
+        SteamAppId: int option
+        IgdbId: int option
+        Name: string
+        ShortDescription: string option
+        ReleaseYear: int option
+        CoverUrl: string option
+        FallbackCoverUrl: string option
+    }
+
+    /// games-s7m2k / integration-sk80c: the cached similar-games list for
+    /// `slug` in the source's order, with the source that produced it and the
+    /// time it was last successfully fetched (None = never).
+    let readSimilarGames (conn: SqliteConnection) (slug: string) : SimilarCacheItem list * (string * System.DateTime) option =
         let items =
             conn
             |> Db.newCommand
                 """
-                SELECT steam_app_id, name, short_description, release_year, cover_url, fallback_cover_url
+                SELECT steam_app_id, igdb_id, name, short_description, release_year, cover_url, fallback_cover_url
                 FROM similar_game_cache WHERE game_slug = @slug ORDER BY position
                 """
             |> Db.setParams [ "slug", SqlType.String slug ]
             |> Db.query (fun (rd: IDataReader) ->
                 let optStr (col: string) =
                     if rd.IsDBNull(rd.GetOrdinal col) then None else Some (rd.ReadString col)
-                ({ AppId = rd.ReadInt32 "steam_app_id"
-                   Name = rd.ReadString "name"
-                   ShortDescription = optStr "short_description"
-                   ReleaseYear =
-                     if rd.IsDBNull(rd.GetOrdinal "release_year") then None
-                     else Some (rd.ReadInt32 "release_year")
-                   CoverUrl = optStr "cover_url"
-                   FallbackCoverUrl = optStr "fallback_cover_url" } : Steam.SimilarSteamItem))
-        let fetchedAt =
+                let optInt (col: string) =
+                    if rd.IsDBNull(rd.GetOrdinal col) then None else Some (rd.ReadInt32 col)
+                { SteamAppId = optInt "steam_app_id"
+                  IgdbId = optInt "igdb_id"
+                  Name = rd.ReadString "name"
+                  ShortDescription = optStr "short_description"
+                  ReleaseYear = optInt "release_year"
+                  CoverUrl = optStr "cover_url"
+                  FallbackCoverUrl = optStr "fallback_cover_url" })
+        let fetched =
             conn
-            |> Db.newCommand "SELECT fetched_at FROM similar_game_fetch WHERE game_slug = @slug"
+            |> Db.newCommand "SELECT fetched_at, source FROM similar_game_fetch WHERE game_slug = @slug"
             |> Db.setParams [ "slug", SqlType.String slug ]
-            |> Db.querySingle (fun (rd: IDataReader) -> rd.ReadString "fetched_at")
-            |> Option.map (fun s ->
-                System.DateTime.Parse(s, null, System.Globalization.DateTimeStyles.RoundtripKind))
-        items, fetchedAt
+            |> Db.querySingle (fun (rd: IDataReader) -> rd.ReadString "source", rd.ReadString "fetched_at")
+            |> Option.map (fun (source, s) ->
+                source, System.DateTime.Parse(s, null, System.Globalization.DateTimeStyles.RoundtripKind))
+        items, fetched
 
-    /// games-s7m2k: replaces `slug`'s cached list wholesale and stamps
-    /// `fetched_at` (one transaction). Called only on a successful fetch.
-    let replaceSimilarGames (conn: SqliteConnection) (slug: string) (items: Steam.SimilarSteamItem list) (now: System.DateTime) : unit =
+    /// games-s7m2k / integration-sk80c: replaces `slug`'s cached list
+    /// wholesale and stamps `fetched_at` + `source` (one transaction). Called
+    /// only on a successful fetch.
+    let replaceSimilarGames (conn: SqliteConnection) (slug: string) (source: string) (items: SimilarCacheItem list) (now: System.DateTime) : unit =
         use tx = conn.BeginTransaction()
         conn
         |> Db.newCommand "DELETE FROM similar_game_cache WHERE game_slug = @slug"
         |> Db.setParams [ "slug", SqlType.String slug ]
         |> Db.exec
+        let optStr (v: string option) =
+            match v with Some x -> SqlType.String x | None -> SqlType.Null
+        let optInt (v: int option) =
+            match v with Some x -> SqlType.Int32 x | None -> SqlType.Null
         items
         |> List.iteri (fun pos item ->
-            let optStr (v: string option) =
-                match v with Some x -> SqlType.String x | None -> SqlType.Null
             conn
             |> Db.newCommand
                 """
                 INSERT INTO similar_game_cache
-                    (game_slug, position, source, steam_app_id, name, short_description, release_year, cover_url, fallback_cover_url)
-                VALUES (@slug, @position, 'Steam', @app_id, @name, @short_description, @release_year, @cover_url, @fallback_cover_url)
+                    (game_slug, position, source, steam_app_id, igdb_id, name, short_description, release_year, cover_url, fallback_cover_url)
+                VALUES (@slug, @position, @source, @app_id, @igdb_id, @name, @short_description, @release_year, @cover_url, @fallback_cover_url)
                 """
             |> Db.setParams [
                 "slug", SqlType.String slug
                 "position", SqlType.Int32 pos
-                "app_id", SqlType.Int32 item.AppId
+                "source", SqlType.String source
+                "app_id", optInt item.SteamAppId
+                "igdb_id", optInt item.IgdbId
                 "name", SqlType.String item.Name
                 "short_description", optStr item.ShortDescription
-                "release_year", (match item.ReleaseYear with Some y -> SqlType.Int32 y | None -> SqlType.Null)
+                "release_year", optInt item.ReleaseYear
                 "cover_url", optStr item.CoverUrl
                 "fallback_cover_url", optStr item.FallbackCoverUrl
             ]
@@ -884,10 +919,10 @@ module MetadataCache =
         conn
         |> Db.newCommand
             """
-            INSERT INTO similar_game_fetch (game_slug, fetched_at) VALUES (@slug, @fetched_at)
-            ON CONFLICT(game_slug) DO UPDATE SET fetched_at = excluded.fetched_at
+            INSERT INTO similar_game_fetch (game_slug, fetched_at, source) VALUES (@slug, @fetched_at, @source)
+            ON CONFLICT(game_slug) DO UPDATE SET fetched_at = excluded.fetched_at, source = excluded.source
             """
-        |> Db.setParams [ "slug", SqlType.String slug; "fetched_at", SqlType.String (now.ToString("o")) ]
+        |> Db.setParams [ "slug", SqlType.String slug; "fetched_at", SqlType.String (now.ToString("o")); "source", SqlType.String source ]
         |> Db.exec
         tx.Commit()
 

@@ -1328,6 +1328,8 @@ type ReleaseDateInfo = {
 /// without a schema change.
 type SimilarGameSource =
     | SteamStore
+    /// integration-sk80c: IGDB's `similar_games` for a game without a Steam appId.
+    | Igdb
 
 /// games-s7m2k: the library game a similar-games entry resolves to (matched
 /// by Steam appId at read time, never cached). Carries what the detail-page
@@ -1345,7 +1347,11 @@ type SimilarGameLibraryEntry = {
 /// (the rail offers a preview with "Add to library" via `SteamAppId`).
 type SimilarGame = {
     Source: SimilarGameSource
-    SteamAppId: int
+    /// `None` for an IGDB entry with no Steam external game (~90% of retro
+    /// entries) — the rail then hides "Add to library".
+    SteamAppId: int option
+    /// integration-sk80c: the IGDB id of an IGDB-sourced entry.
+    IgdbId: int option
     Name: string
     ShortDescription: string option
     ReleaseYear: int option

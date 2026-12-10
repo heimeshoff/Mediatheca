@@ -85,6 +85,10 @@ module Games =
         /// Mirrors `Game_steam_app_id_set` — the RomM rom id join key
         /// `integration-jkbm1`'s matching step needs (ADR-0088).
         | Game_romm_rom_id_set of rommRomId: int
+        /// integration-sk80c (ADR-0043 boundary: the link between a Mediatheca
+        /// game and an external id is our own, correctable decision, so it is an
+        /// event): the IGDB id the similar-games adapter resolved for this game.
+        | Game_igdb_id_set of igdbId: int
         | Game_play_time_set of totalMinutes: int
         // Legacy — superseded by Prior_play_time_recorded plus the four
         // session events below (games-p6vkz). Kept in the DU (never rewritten,
@@ -144,6 +148,8 @@ module Games =
         /// The RomM rom id this game is linked to, mirroring `SteamAppId`
         /// (ADR-0088).
         RommRomId: int option
+        /// integration-sk80c: the IGDB id, beside `RawgId`/`SteamAppId`/`RommRomId`.
+        IgdbId: int option
         TotalPlayTimeMinutes: int
         /// Playtime accumulated before session tracking began — a distinct,
         /// dateless fact (games-p6vkz): "this much was played before we
@@ -213,6 +219,8 @@ module Games =
         | Set_steam_app_id of steamAppId: int
         /// Mirrors `Set_steam_app_id` — links the RomM rom id (ADR-0088).
         | Set_romm_rom_id of rommRomId: int
+        /// integration-sk80c: records the IGDB id (idempotent).
+        | Set_igdb_id of igdbId: int
         // The old direct play-time setter is deleted (games-p6vkz) —
         // superseded by the commands below. Removing it (rather than leaving
         // it unreachable) is mandatory: games-h4mrd appends session events to
@@ -282,6 +290,7 @@ module Games =
                 Status = Backlog
                 SteamAppId = None
                 RommRomId = None
+                IgdbId = None
                 TotalPlayTimeMinutes = 0
                 PriorPlayTimeMinutes = 0
                 PlaySessions = Map.empty
@@ -330,6 +339,8 @@ module Games =
             Active { game with SteamAppId = Some steamAppId }
         | Active game, Game_romm_rom_id_set rommRomId ->
             Active { game with RommRomId = Some rommRomId }
+        | Active game, Game_igdb_id_set igdbId ->
+            Active { game with IgdbId = Some igdbId }
         // Legacy, mandatory no-op (games-p6vkz — see the DU comment on
         // Game_play_time_set above): must NOT re-derive TotalPlayTimeMinutes
         // from the old republished SUM, or replaying a stream that has both
@@ -482,6 +493,9 @@ module Games =
         | Active game, Set_romm_rom_id rommRomId ->
             if game.RommRomId = Some rommRomId then Ok []
             else Ok [ Game_romm_rom_id_set rommRomId ]
+        | Active game, Set_igdb_id igdbId ->
+            if game.IgdbId = Some igdbId then Ok []
+            else Ok [ Game_igdb_id_set igdbId ]
         | Active game, Record_prior_play_time minutes ->
             // Refusal is the domain-level guard that makes a lost or reset
             // sync cursor harmless: prior playtime is recorded once per game.
@@ -745,6 +759,8 @@ module Games =
                 "Game_steam_app_id_set", Encode.toString 0 (Encode.object [ "steamAppId", Encode.int steamAppId ])
             | Game_romm_rom_id_set rommRomId ->
                 "Game_romm_rom_id_set", Encode.toString 0 (Encode.object [ "rommRomId", Encode.int rommRomId ])
+            | Game_igdb_id_set igdbId ->
+                "Game_igdb_id_set", Encode.toString 0 (Encode.object [ "igdbId", Encode.int igdbId ])
             | Game_play_time_set totalMinutes ->
                 "Game_play_time_set", Encode.toString 0 (Encode.object [ "totalMinutes", Encode.int totalMinutes ])
             | Prior_play_time_recorded minutes ->
@@ -890,6 +906,10 @@ module Games =
                 Decode.fromString (Decode.field "rommRomId" Decode.int) data
                 |> Result.toOption
                 |> Option.map Game_romm_rom_id_set
+            | "Game_igdb_id_set" ->
+                Decode.fromString (Decode.field "igdbId" Decode.int) data
+                |> Result.toOption
+                |> Option.map Game_igdb_id_set
             | "Game_play_time_set" ->
                 Decode.fromString (Decode.field "totalMinutes" Decode.int) data
                 |> Result.toOption
@@ -1028,6 +1048,7 @@ module Games =
             "Game_played_with_removed"
             "Game_steam_app_id_set"
             "Game_romm_rom_id_set"
+            "Game_igdb_id_set"
             "Game_play_time_set"
             "Prior_play_time_recorded"
             "Play_session_recorded"

@@ -162,7 +162,7 @@ let serviceTests =
             let h = Handler(route standardHtml standardJson)
             let bg = ResizeArray()
             let first = run db h t0 bg "portal-2"
-            Expect.equal (first |> List.map (fun s -> s.SteamAppId)) [ 400; 2001120 ] "Steam's order"
+            Expect.equal (first |> List.map (fun s -> s.SteamAppId)) [ Some 400; Some 2001120 ] "Steam's order"
             Expect.equal first.Head.Name "Portal" "name"
             Expect.equal first.Head.Source SteamStore "source"
             Expect.equal (count h) 2 "two requests for the first view"
@@ -206,14 +206,14 @@ let serviceTests =
             json <- browseJson [ browseItem 1426210 "It Takes Two" 0 1 true ]
             let later = t0.AddDays 31.0
             let stale = run db h later bg "portal-2"
-            Expect.equal (stale |> List.map (fun s -> s.SteamAppId)) [ 400; 2001120 ] "stale copy served immediately"
+            Expect.equal (stale |> List.map (fun s -> s.SteamAppId)) [ Some 400; Some 2001120 ] "stale copy served immediately"
             Expect.equal (count h) 2 "refresh not yet run"
             Expect.equal bg.Count 1 "refresh scheduled in the background"
             bg.[0] |> Async.RunSynchronously
             Expect.equal (count h) 4 "refresh made its two requests"
             bg.Clear()
             let fresh = run db h later bg "portal-2"
-            Expect.equal (fresh |> List.map (fun s -> s.SteamAppId)) [ 1426210 ] "new list"
+            Expect.equal (fresh |> List.map (fun s -> s.SteamAppId)) [ Some 1426210 ] "new list"
             Expect.isEmpty bg "and it is fresh again"
 
         testCase "a game without a Steam appId returns [] and makes no HTTP request" <| fun _ ->

@@ -704,13 +704,16 @@ let private similarPreviewModal (preview: SimilarPreview) (dispatch: Msg -> unit
                         match vm.Description with
                         | Some d -> Html.p [ prop.className DesignSystem.secondaryText; prop.text d ]
                         | None -> ()
-                        Html.a [
-                            prop.className "text-primary text-sm font-medium hover:underline"
-                            prop.href vm.SteamUrl
-                            prop.target vm.LinkTarget
-                            prop.rel "noopener noreferrer"
-                            prop.text "View on Steam"
-                        ]
+                        match vm.SteamUrl with
+                        | Some steamUrl ->
+                            Html.a [
+                                prop.className "text-primary text-sm font-medium hover:underline"
+                                prop.href steamUrl
+                                prop.target vm.LinkTarget
+                                prop.rel "noopener noreferrer"
+                                prop.text "View on Steam"
+                            ]
+                        | None -> ()
                     ]
                 ]
             ]
@@ -735,12 +738,13 @@ let private similarPreviewModal (preview: SimilarPreview) (dispatch: Msg -> unit
                 prop.onClick (fun _ -> close ())
                 prop.text "Close"
             ]
-            Daisy.button.button [
-                button.primary
-                prop.disabled preview.IsAdding
-                prop.onClick (fun _ -> dispatch (Add_similar_to_library false))
-                prop.text (if preview.IsAdding then "Adding…" else "Add to library")
-            ]
+            if vm.CanAdd then
+                Daisy.button.button [
+                    button.primary
+                    prop.disabled preview.IsAdding
+                    prop.onClick (fun _ -> dispatch (Add_similar_to_library false))
+                    prop.text (if preview.IsAdding then "Adding…" else "Add to library")
+                ]
         ]
     Mediatheca.Client.Components.ModalPanel.viewCustom vm.Name close [] content footer
 

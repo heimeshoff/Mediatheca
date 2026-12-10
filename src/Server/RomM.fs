@@ -82,6 +82,9 @@ module RomM =
         /// timestamp, IGDB-shaped) -- `None` when RomM has no release date
         /// for this rom.
         ReleaseYear: int option
+        /// integration-sk80c: the top-level `igdb_id` of the rom (RomM's own
+        /// IGDB match) -- the similar-games adapter's first resolution step.
+        IgdbId: int option
     }
 
     /// One entry of `GET /api/roms?platform_ids=...` -- the paged rom list
@@ -228,6 +231,7 @@ module RomM =
                 PlatformSlug = get.Optional.Field "platform_slug" Decode.string |> Option.defaultValue ""
                 CoverUrl = get.Optional.Field "url_cover" Decode.string
                 ReleaseYear = releaseYear
+                IgdbId = get.Optional.Field "igdb_id" Decode.int
             })
 
     // ── HTTP ──

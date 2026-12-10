@@ -2394,6 +2394,7 @@ module Api =
         : IMediathecaApi =
 
         let igdbTokenCache = Igdb.createTokenCache ()
+        let igdbThrottle = Igdb.createThrottle ()
         let movieProjections = projectionHandlers
         let friendProjections = projectionHandlers
 
@@ -4057,7 +4058,28 @@ module Api =
             }
 
             getSimilarGames = fun slug ->
-                SimilarGames.getSimilarGames factory httpClient slug
+                // integration-sk80c: a game without a Steam appId gets its list
+                // from IGDB (only with a stored credential); the resolved IGDB
+                // id is recorded on the Game via `Set_igdb_id`.
+                let deps : SimilarGames.IgdbDeps =
+                    { GetConfig = fun () ->
+                        use conn = factory ()
+                        { ClientId = SettingsStore.getSetting conn "igdb_client_id" |> Option.defaultValue ""
+                          ClientSecret = SettingsStore.getSetting conn "igdb_client_secret" |> Option.defaultValue "" }
+                      GetRomMConfig = getRomMConfig
+                      TokenCache = igdbTokenCache
+                      Throttle = igdbThrottle
+                      StoreIgdbId = fun conn slug igdbId ->
+                        executeCommand
+                            conn (Games.streamId slug)
+                            Games.Serialization.fromStoredEvent
+                            Games.reconstitute
+                            Games.decide
+                            Games.Serialization.toEventData
+                            (Games.Set_igdb_id igdbId)
+                            projectionHandlers
+                        |> ignore }
+                SimilarGames.getSimilarGames deps factory httpClient slug
 
             setGameStatus = fun slug status -> async {
                 use conn = factory ()

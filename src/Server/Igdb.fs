@@ -155,3 +155,162 @@ module Igdb =
                 | Ok _ -> return Ok "Connected to IGDB"
                 | Error e -> return Error e
         }
+
+    // ── integration-sk80c: similar-games adapter ──
+
+    /// Adapter-owned throttle: at most `maxOpen` requests in flight and
+    /// request STARTS at least `minInterval` apart (the default 260 ms keeps
+    /// IGDB under its 4 requests/second ceiling). Injectable so tests can run
+    /// it fast; a shared instance guards the whole process.
+    type Throttle(minInterval: TimeSpan, maxOpen: int) =
+        let openGate = new System.Threading.SemaphoreSlim(maxOpen, maxOpen)
+        let startGate = new System.Threading.SemaphoreSlim(1, 1)
+        let clock = System.Diagnostics.Stopwatch.StartNew()
+        let mutable lastStart : TimeSpan option = None
+        member _.Run(fetch: unit -> Async<'a>) : Async<'a> =
+            async {
+                do! openGate.WaitAsync() |> Async.AwaitTask
+                try
+                    do! startGate.WaitAsync() |> Async.AwaitTask
+                    try
+                        match lastStart with
+                        | Some last ->
+                            let remaining = minInterval - (clock.Elapsed - last)
+                            if remaining > TimeSpan.Zero then do! Async.Sleep remaining
+                        | None -> ()
+                        lastStart <- Some clock.Elapsed
+                    finally
+                        startGate.Release() |> ignore
+                    return! fetch ()
+                finally
+                    openGate.Release() |> ignore
+            }
+
+    let createThrottle () = Throttle(TimeSpan.FromMilliseconds 260.0, 8)
+
+    /// Case, punctuation and whitespace folded: letters and digits only.
+    let normalizeName (name: string) : string =
+        name
+        |> Seq.filter Char.IsLetterOrDigit
+        |> Seq.map Char.ToLowerInvariant
+        |> Seq.toArray
+        |> String
+
+    let private yearOfUnix (seconds: int64) : int =
+        DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime.Year
+
+    let coverUrlOf (imageId: string) : string =
+        $"https://images.igdb.com/igdb/image/upload/t_cover_big/{imageId}.jpg"
+
+    type IgdbSearchHit = { Id: int; Name: string }
+
+    /// One entry of a game's IGDB `similar_games`.
+    type IgdbSimilarEntry = {
+        Id: int
+        Name: string
+        ReleaseYear: int option
+        CoverUrl: string option
+    }
+
+    let private escapeApicalypse (s: string) = s.Replace("\\", "\\\\").Replace("\"", "\\\"")
+
+    /// The strict name + year search body (`game_type = 0`: main games only).
+    let searchBody (name: string) (year: int) : string =
+        let fromTs = DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds()
+        let toTs = DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds()
+        $"search \"{escapeApicalypse name}\"; fields name, first_release_date, game_type; where first_release_date >= {fromTs} & first_release_date < {toTs} & game_type = 0; limit 10;"
+
+    let similarBody (igdbId: int) : string =
+        $"fields similar_games.name, similar_games.first_release_date, similar_games.cover.image_id; where id = {igdbId};"
+
+    let externalGamesBody (ids: int list) : string =
+        let list = ids |> List.map string |> String.concat ","
+        $"fields game,uid,external_game_source; where game = ({list}) & external_game_source = 1; limit 500;"
+
+    let decodeSearchHits (json: string) : Result<IgdbSearchHit list, string> =
+        let decoder =
+            Decode.list (Decode.object (fun get ->
+                ({ Id = get.Required.Field "id" Decode.int
+                   Name = get.Optional.Field "name" Decode.string |> Option.defaultValue "" } : IgdbSearchHit)))
+        Decode.fromString decoder json
+
+    let decodeSimilarEntries (json: string) : Result<IgdbSimilarEntry list, string> =
+        let entry : Decoder<IgdbSimilarEntry> =
+            Decode.object (fun get ->
+                { Id = get.Required.Field "id" Decode.int
+                  Name = get.Optional.Field "name" Decode.string |> Option.defaultValue ""
+                  ReleaseYear = get.Optional.Field "first_release_date" Decode.int64 |> Option.map yearOfUnix
+                  CoverUrl =
+                    get.Optional.Field "cover" (Decode.field "image_id" Decode.string)
+                    |> Option.map coverUrlOf })
+        let game =
+            Decode.object (fun get ->
+                get.Optional.Field "similar_games" (Decode.list entry) |> Option.defaultValue [])
+        Decode.fromString (Decode.list game) json
+        |> Result.map List.concat
+
+    /// IGDB game id -> Steam appId (the `uid`, a string on the wire).
+    let decodeSteamMapping (json: string) : Result<Map<int, int>, string> =
+        let row =
+            Decode.object (fun get ->
+                get.Required.Field "game" Decode.int,
+                get.Required.Field "uid" Decode.string)
+        Decode.fromString (Decode.list row) json
+        |> Result.map (fun rows ->
+            rows
+            |> List.choose (fun (game, uid) ->
+                match Int32.TryParse uid with
+                | true, appId -> Some (game, appId)
+                | _ -> None)
+            |> Map.ofList)
+
+    /// A library game's name + year -> a unique IGDB id, or `None` (zero or
+    /// several exact-normalized-name hits, or no year: never guess).
+    let pickUniqueHit (gameName: string) (hits: IgdbSearchHit list) : int option =
+        let target = normalizeName gameName
+        match hits |> List.filter (fun h -> normalizeName h.Name = target) with
+        | [ one ] -> Some one.Id
+        | _ -> None
+
+    /// Resolution by search. `Ok None` = the search ran but had no unique
+    /// exact hit (or the game has no release year, so no call is made).
+    let resolveBySearch (httpClient: HttpClient) (cache: TokenCache) (throttle: Throttle) (config: IgdbConfig) (name: string) (year: int option)
+        : Async<Result<int option, IgdbError>> =
+        async {
+            match year with
+            | None -> return Ok None
+            | Some y ->
+                match! throttle.Run(fun () -> post httpClient cache config "games" (searchBody name y)) with
+                | Error e -> return Error e
+                | Ok json ->
+                    match decodeSearchHits json with
+                    | Error e -> return Error (IgdbHttpError (200, $"unreadable search response: {e}"))
+                    | Ok hits -> return Ok (pickUniqueHit name hits)
+        }
+
+    /// Fetches the live list for `igdbId`, drops the source game itself and
+    /// same-named duplicates (IGDB's order kept) and maps entries to Steam
+    /// appIds in ONE batched `external_games` request.
+    let fetchSimilar (httpClient: HttpClient) (cache: TokenCache) (throttle: Throttle) (config: IgdbConfig) (igdbId: int) (sourceName: string)
+        : Async<Result<(IgdbSimilarEntry * int option) list, IgdbError>> =
+        async {
+            match! throttle.Run(fun () -> post httpClient cache config "games" (similarBody igdbId)) with
+            | Error e -> return Error e
+            | Ok json ->
+                match decodeSimilarEntries json with
+                | Error e -> return Error (IgdbHttpError (200, $"unreadable similar-games response: {e}"))
+                | Ok entries ->
+                    let target = normalizeName sourceName
+                    let kept =
+                        entries
+                        |> List.filter (fun e -> e.Id <> igdbId && normalizeName e.Name <> target)
+                    if List.isEmpty kept then
+                        return Ok []
+                    else
+                        match! throttle.Run(fun () -> post httpClient cache config "external_games" (externalGamesBody (kept |> List.map (fun e -> e.Id)))) with
+                        | Error e -> return Error e
+                        | Ok mappingJson ->
+                            match decodeSteamMapping mappingJson with
+                            | Error e -> return Error (IgdbHttpError (200, $"unreadable external_games response: {e}"))
+                            | Ok mapping -> return Ok (kept |> List.map (fun e -> e, Map.tryFind e.Id mapping))
+        }

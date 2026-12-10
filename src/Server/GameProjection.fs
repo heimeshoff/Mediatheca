@@ -127,6 +127,12 @@ module GameProjection =
             conn |> Db.newCommand "ALTER TABLE game_detail ADD COLUMN romm_rom_id INTEGER" |> Db.exec
         with _ -> ()
 
+        // integration-sk80c: the IGDB id the similar-games adapter resolved
+        // (written only by Game_igdb_id_set, ADR-0043 identity-card clause).
+        try
+            conn |> Db.newCommand "ALTER TABLE game_detail ADD COLUMN igdb_id INTEGER" |> Db.exec
+        with _ -> ()
+
         // integration-q748k (ADR-0088 concept extended): a small
         // integration-owned lookup, external-metadata-cache shaped like
         // `MetadataCache` (upserted every RomM sync run, never event-
@@ -460,6 +466,12 @@ module GameProjection =
                     conn
                     |> Db.newCommand "UPDATE game_detail SET romm_rom_id = @romm_rom_id WHERE slug = @slug"
                     |> Db.setParams [ "slug", SqlType.String slug; "romm_rom_id", SqlType.Int32 rommRomId ]
+                    |> Db.exec
+
+                | Games.Game_igdb_id_set igdbId ->
+                    conn
+                    |> Db.newCommand "UPDATE game_detail SET igdb_id = @igdb_id WHERE slug = @slug"
+                    |> Db.setParams [ "slug", SqlType.String slug; "igdb_id", SqlType.Int32 igdbId ]
                     |> Db.exec
 
                 | Games.Game_play_time_set _ ->
@@ -993,6 +1005,13 @@ module GameProjection =
         conn
         |> Db.newCommand "SELECT slug FROM game_detail WHERE romm_rom_id = @romm_rom_id LIMIT 1"
         |> Db.setParams [ "romm_rom_id", SqlType.Int32 rommRomId ]
+        |> Db.querySingle (fun (rd: IDataReader) -> rd.ReadString "slug")
+
+    /// integration-sk80c: the library game carrying this IGDB id, if any.
+    let findByIgdbId (conn: SqliteConnection) (igdbId: int) : string option =
+        conn
+        |> Db.newCommand "SELECT slug FROM game_detail WHERE igdb_id = @igdb_id LIMIT 1"
+        |> Db.setParams [ "igdb_id", SqlType.Int32 igdbId ]
         |> Db.querySingle (fun (rd: IDataReader) -> rd.ReadString "slug")
 
     /// integration-q748k (ADR-0088 concept extended): upserts `romm_rom_platform`

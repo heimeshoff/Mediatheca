@@ -20,7 +20,8 @@ let private runCmd (cmd: Cmd<Msg>) : Async<Msg list> = async {
 
 let private game (appId: int) (inLibrary: bool) : SimilarGame =
     { Source = SteamStore
-      SteamAppId = appId
+      SteamAppId = Some appId
+      IgdbId = None
       Name = sprintf "Game %d" appId
       ShortDescription = Some "desc"
       ReleaseYear = Some 2020
@@ -65,13 +66,13 @@ let similarGamesTests =
             Expect.isNone m.SimilarPreview "previous preview discarded"
             let! dispatched = runCmd cmd
             Expect.equal (List.ofSeq requested) [ "celeste-2018" ] "requested for the new slug"
-            let loaded = dispatched |> List.exists (function Similar_loaded ("celeste-2018", [ g ]) -> g.SteamAppId = 9 | _ -> false)
+            let loaded = dispatched |> List.exists (function Similar_loaded ("celeste-2018", [ g ]) -> g.SteamAppId = Some 9 | _ -> false)
             Expect.isTrue loaded "Similar_loaded carries the slug it was requested for"
         }
 
         testCase "Similar_loaded for the current slug stores the list in order" <| fun () ->
             match (loadedModel ()).SimilarGames with
-            | SimilarLoaded gs -> Expect.equal (gs |> List.map (fun g -> g.SteamAppId)) [ 1; 2; 3 ] "order kept"
+            | SimilarLoaded gs -> Expect.equal (gs |> List.map (fun g -> g.SteamAppId)) [ Some 1; Some 2; Some 3 ] "order kept"
             | SimilarLoading -> failtest "expected loaded"
 
         testCase "Similar_loaded for a previous game's slug is ignored" <| fun () ->
@@ -96,7 +97,7 @@ let similarGamesTests =
 
         testCase "Open_similar_preview opens the preview for a not-owned entry" <| fun () ->
             let m, _ = update noApi (Open_similar_preview 2) (loadedModel ())
-            Expect.equal (previewOf m).Game.SteamAppId 2 "preview for appId 2"
+            Expect.equal (previewOf m).Game.SteamAppId (Some 2) "preview for appId 2"
 
         testCase "Open_similar_preview ignores an in-library entry" <| fun () ->
             let m, _ = update noApi (Open_similar_preview 1) (loadedModel ())
@@ -134,13 +135,13 @@ let similarGamesTests =
             Expect.equal m.Slug "hades-2018" "route/slug unchanged"
             match m.SimilarGames with
             | SimilarLoaded gs ->
-                let g = gs |> List.find (fun g -> g.SteamAppId = 2)
+                let g = gs |> List.find (fun g -> g.SteamAppId = Some 2)
                 match g.InLibrary with
                 | Some lib ->
                     Expect.equal lib.Slug "game-2-2020" "links to the new game"
                     Expect.equal lib.Status GameStatus.Backlog "Backlog"
                 | None -> failtest "expected in library"
-                let other = gs |> List.find (fun g -> g.SteamAppId = 3)
+                let other = gs |> List.find (fun g -> g.SteamAppId = Some 3)
                 Expect.isNone other.InLibrary "other cards unchanged"
             | SimilarLoading -> failtest "expected loaded"
 
@@ -173,7 +174,7 @@ let similarGamesTests =
             Expect.isFalse (previewOf m).IsAdding "can retry"
             match m.SimilarGames with
             | SimilarLoaded gs ->
-                Expect.isNone (gs |> List.find (fun g -> g.SteamAppId = 2)).InLibrary "card unchanged"
+                Expect.isNone (gs |> List.find (fun g -> g.SteamAppId = Some 2)).InLibrary "card unchanged"
             | SimilarLoading -> failtest "expected loaded"
 
         testCase "card vm: in-library entry shows the library cover, status badge and links to /games/{slug}" <| fun () ->
@@ -208,7 +209,7 @@ let similarGamesTests =
             Expect.equal vm.FallbackCover (Some "l.jpg") "fallback cover"
             Expect.equal vm.YearText (Some "2017") "year"
             Expect.equal vm.Description (Some "Bugs.") "description"
-            Expect.equal vm.SteamUrl "https://store.steampowered.com/app/2/" "store url"
+            Expect.equal vm.SteamUrl (Some "https://store.steampowered.com/app/2/") "store url"
             Expect.equal vm.LinkTarget "_blank" "new tab"
 
         testCase "preview vm: missing year and blank description are omitted" <| fun () ->

@@ -1,7 +1,7 @@
 ---
 id: integration-sk80c
 title: IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out
-status: doing
+status: done
 type: feature
 context: integration
 created: 2026-12-04
@@ -50,3 +50,38 @@ Steam's "More like this" (games-s7m2k, ADR-0092) only covers Steam-linked games.
 - All query shapes above were verified live in integration-c115e (Outcome §2–§5).
 - `IgdbId` lives in the Games BC's Game aggregate; this task touches both Integration (adapter) and Games (the external id event + projection column). Kept as one task by Marco's decision because the id is only written by this adapter.
 - Expected quality (spike): good for franchise games, scattershot for standalone/licensed games. Not a defect.
+
+
+## Verifier note (iteration 1)
+
+**REASONS:**
+- Check 5 (README sync) fails: the Games BC README goes stale. The diff adds `Game_igdb_id_set` / `Set_igdb_id` and `Game.IgdbId` / `game_detail.igdb_id` / `GameProjection.findByIgdbId` to the Games aggregate and changes the Games "Similar games" definition, but readmeDelta only edits the Integration README. Stale in .agentheim/knowledge/contexts/games/README.md: line 14 **Game** (external ids list lacks IgdbId); line 179 **Similar games** ("Steam is the only source so far", InLibrary "computed at read time by Steam appId"); lines 187/193 event list lacks `Game_igdb_id_set` (sibling `Game_romm_rom_id_set` is documented at 193).
+- Accuracy (non-blocking): the Outcome caveat is wrong — an unresolved game gets `Ok []` from `SimilarGames.igdbFetch`, and `refresh` stamps `similar_game_fetch` with source Igdb, so it caches an empty list for the 30-day TTL rather than re-searching on every view (no IgdbId is stored, so "nothing stored" still holds).
+- Checks 1–4, 6–7 pass: 1146/1146 Expecto, client typecheck clean, migration drops only the re-derivable cache tables when igdb_id is missing, ADR-0043/0092 consistent, no credentials/live calls.
+
+**SUGGESTED_FIX:** Add README_DELTA ops for the Games BC README: IgdbId in **Game** external ids; update **Similar games** for the IGDB source, nullable Steam appId and in-library matching by IgdbId or SteamAppId; add `Game_igdb_id_set` to the event list beside `Game_romm_rom_id_set`. Correct the Outcome caveat.
+
+**ITERATION_HINT:** likely-fixable
+
+
+## Verifier note (iteration 2)
+
+**REASONS:**
+- Check 5 (README sync): the Games README **Similar games** bullet (line 179) is still partly stale after the iteration-2 substitutions: (a) it opens with "a Steam-linked game's ordered "More like this" list", which contradicts the new IGDB parenthetical; (b) "Covers are hotlinked from Steam's CDN." is false for IGDB entries (CoverUrl = images.igdb.com t_cover_big).
+- All else passes: diff byte-identical to iteration 1, every other delta claim matches the code, Integration README complete, Key commands already covers Set_igdb_id, corrected Outcome caveat matches the code.
+
+**SUGGESTED_FIX:** Two more substitutions in the Games README Similar games bullet: "a Steam-linked game's ordered "More like this" list" → "a game's ordered "More like this" list"; "Covers are hotlinked from Steam's CDN." → "Covers are hotlinked from Steam's CDN for Steam entries and from IGDB's image CDN (`images.igdb.com`, `t_cover_big`) for IGDB entries."
+
+**ITERATION_HINT:** likely-fixable
+
+## Outcome
+
+Non-Steam games now get a Similar games rail from IGDB. Steam-linked games never call IGDB; with no stored IGDB credential a non-Steam game behaves as before (no IGDB or RomM call).
+
+- Games BC: new event Game_igdb_id_set / command Set_igdb_id (idempotent), IgdbId on the aggregate state, game_detail.igdb_id projection column, GameProjection.findByIgdbId (src/Server/Games.fs, GameProjection.fs).
+- Integration: src/Server/Igdb.fs gained the adapter (strict search body with game_type = 0 and the year window, similar_games query, one batched external_games request with external_game_source = 1, cover URL from cover.image_id, normalized-name filter) and the Throttle (260 ms start spacing, 8 open). RomM.RomMRomDetail gained IgdbId (top-level igdb_id). Resolution order: stored IgdbId, RomM igdb_id, strict unique name + year search; first successful resolution is recorded via Set_igdb_id.
+- src/Server/SimilarGames.fs orchestrates both sources (getSimilarGamesFull with an injectable IgdbDeps record; getSimilarGamesWith keeps the Steam-only entry point). In-library marking at read time matches by IgdbId or SteamAppId, never by name.
+- Cache: similar_game_cache gains igdb_id and a nullable steam_app_id; similar_game_fetch gains a source stamp. A pre-existing cache table (old schema) is dropped and refetched on demand (re-derivable cache, ADR-0043). A copy stamped by the other source is treated as never fetched.
+- Contract: SimilarGameSource.Igdb, SimilarGame.SteamAppId: int option, SimilarGame.IgdbId. Minimal client change: rail identity key (Steam appId, else negated IGDB id), preview hides Add to library and View on Steam when there is no Steam appId.
+- Tests: 18 new (tests/Server.Tests/IgdbSimilarGamesTests.fs) covering every acceptance criterion; 1146/1146 Expecto pass (baseline 1128). Client typechecks with dotnet build src/Client/Client.fsproj. npm run build and npm run test:client could not run here (the & in the repo path breaks the npm/vite-plugin-fable shell spawn); SimilarGames.test.fs was updated to the optional SteamAppId by hand and is unverified.
+- Caveat: a game whose IGDB id cannot be resolved (no unique exact hit, or no release year) gets an empty list. The refresh stamps similar_game_fetch with source Igdb, so the empty list is cached for the 30-day TTL. No IgdbId is stored, and there is no repeated search per view.

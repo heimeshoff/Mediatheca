@@ -5,6 +5,44 @@ Newest entries on top.
 
 ---
 
+## 2026-12-08 14:03 -- Task verified and completed: integration-sk80c - IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out
+
+**Type:** Work / Task completion
+**Task:** integration-sk80c - IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out
+**Summary:** IGDB similar-games adapter for games without a Steam appId — IgdbId resolution (stored, RomM igdb_id, strict name+year) stored as Game_igdb_id_set, filtered list, batched Steam mapping, cached as source Igdb, throttled
+**Duration:** 1h05m
+**Verification:** PASS (iteration 3)
+**Result source:** sidecar · layout both+sentinel · sidecar present
+**README delta:** games/README.md §Ubiquitous language: five in-bullet text substitutions (Game external ids, Similar games bullet) applied by the conductor as exact substring replacements; games/README.md §Key events: Game_igdb_id_set bullet inserted after Game_romm_rom_id_set; integration README §Ubiquitous language: IgdbId + IGDB similar-games adapter bullets placed by hand at the end of the section (applyReadmeDelta falls back to end-of-file for this README, as with integration-trwd7)
+**Client checks:** client typecheck on main 0 errors; 1146/1146 Expecto in the worktree on identical code; `npm run test:client` / `vite build` not runnable on this machine (`&` in repo path), so the hand-updated SimilarGames.test.fs is unexecuted
+**Files changed:** 14
+**Tests added:** 18
+**ADRs written:** none
+
+---
+
+## 2026-12-08 13:59 -- Verification failed: integration-sk80c - IGDB similar-games adapter
+
+**Type:** Work / Verification failure
+**Task:** integration-sk80c - IGDB similar-games adapter
+**Iteration:** 2 of 3
+**Reasons:** Games README Similar games bullet still opens with "a Steam-linked game's" list and says covers come only from Steam's CDN
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
+## 2026-12-08 13:57 -- Verification failed: integration-sk80c - IGDB similar-games adapter
+
+**Type:** Work / Verification failure
+**Task:** integration-sk80c - IGDB similar-games adapter
+**Iteration:** 1 of 3
+**Reasons:** Games BC README not updated for Game_igdb_id_set / IgdbId / IGDB similar-games source and in-library matching; Outcome caveat misdescribes unresolved-game caching (code caches an empty Igdb list for the TTL)
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
 ## 2026-12-06 14:38 -- Batch started: [integration-sk80c]
 
 **Type:** Work / Batch start
