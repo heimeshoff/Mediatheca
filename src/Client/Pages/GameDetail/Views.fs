@@ -738,12 +738,19 @@ let private similarPreviewModal (preview: SimilarPreview) (dispatch: Msg -> unit
                 prop.onClick (fun _ -> close ())
                 prop.text "Close"
             ]
-            if vm.CanAdd then
+            match vm.Action with
+            | Mediatheca.Client.Pages.GameDetail.State.AddToLibrary ->
                 Daisy.button.button [
                     button.primary
                     prop.disabled preview.IsAdding
                     prop.onClick (fun _ -> dispatch (Add_similar_to_library false))
                     prop.text (if preview.IsAdding then "Adding…" else "Add to library")
+                ]
+            | Mediatheca.Client.Pages.GameDetail.State.FindInRawg ->
+                Daisy.button.button [
+                    button.primary
+                    prop.onClick (fun _ -> dispatch (Find_similar_in_rawg vm.Name))
+                    prop.text "Find in RAWG"
                 ]
         ]
     Mediatheca.Client.Components.ModalPanel.viewCustom vm.Name close [] content footer

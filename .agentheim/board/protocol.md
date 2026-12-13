@@ -5,6 +5,21 @@ Newest entries on top.
 
 ---
 
+## 2026-12-13 23:59 -- Task verified and completed: games-wn573 - Similar games rail — a not-owned IGDB entry without a Steam appId opens a preview with "Find in RAWG", which opens the game search modal with the name filled in; IGDB entries show their IGDB cover
+
+**Type:** Work / Task completion
+**Task:** games-wn573 - Similar games rail — a not-owned IGDB entry without a Steam appId opens a preview with "Find in RAWG", which opens the game search modal with the name filled in; IGDB entries show their IGDB cover
+**Summary:** Similar games preview offers Find in RAWG for not-owned entries without a Steam appId, opening the game search modal with the name prefilled
+**Duration:** 35m
+**Verification:** PASS (iteration 1)
+**Result source:** sidecar · layout both+sentinel · sidecar present
+**Client checks:** client typecheck 0 errors / 0 warnings (test files compiled in); the 5 new client tests were not executed (`npm run test:client` blocked by the `&` in the repo path); a first verifier stalled during the build without a verdict and was retried (not counted as an iteration)
+**Files changed:** 7
+**Tests added:** 5
+**ADRs written:** none
+
+---
+
 ## 2026-12-10 16:01 -- Batch started: [games-wn573]
 
 **Type:** Work / Batch start

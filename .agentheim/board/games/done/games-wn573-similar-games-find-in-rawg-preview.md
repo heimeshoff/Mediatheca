@@ -1,7 +1,7 @@
 ---
 id: games-wn573
 title: Similar games rail — a not-owned IGDB entry without a Steam appId opens a preview with "Find in RAWG", which opens the game search modal with the name filled in; IGDB entries show their IGDB cover
-status: doing
+status: done
 type: feature
 context: games
 created: 2026-12-04
@@ -33,3 +33,11 @@ After integration-sk80c, retro games get IGDB similar games, but the spike showe
 ## Notes
 - Builds on games-h4xqd's rail and preview, and the shared duplicate prompt.
 - "Add from IGDB" (a direct add without RAWG) is a separate backlog idea: games-ff2bb.
+
+## Outcome
+
+Similar games preview (game detail page) now chooses its primary action purely from the entry: `similarPreviewVm.Action` is `AddToLibrary` when the entry has a Steam appId, else `FindInRawg`. "Find in RAWG" dispatches `Find_similar_in_rawg name`; the GameDetail update closes the preview, and the root `State.fs` intercepts it to open the search modal via the new `SearchModal.initFindInRawg name` (Games tab, query prefilled) and fires `Query_changed name` so the debounced RAWG search starts, plus the usual library load. IGDB covers and in-library linking already worked through sk80c's `CoverUrl`/`similarKey`; tests now cover them.
+
+Key files: src/Client/Pages/GameDetail/{Types,State,Views}.fs, src/Client/Components/SearchModal.fs, src/Client/State.fs. Tests: SimilarGames.test.fs (action selection, IGDB-only card/preview key and cover, in-library IGDB link, Find message closes preview) and SearchModal.test.fs (initFindInRawg).
+
+Verified: `dotnet build src/Client/Client.fsproj` succeeds (typechecks the new tests too). Client tests were written but NOT executed (vitest cannot run in this worktree path); server code untouched. Views use only existing DesignSystem/ModalPanel and daisy button primitives (primary button, same footer as Add to library); the [human-eye] criterion remains for Marco.

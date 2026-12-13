@@ -833,6 +833,16 @@ let update (api: IMediathecaApi) (adminApi: IAdminApi) (msg: Msg) (model: Model)
         let childModel, childCmd = Pages.SeriesDetail.State.update api childMsg model.SeriesDetailModel
         { model with SeriesDetailModel = childModel }, Cmd.map Series_detail_msg childCmd
 
+    | Game_detail_msg (Pages.GameDetail.Types.Find_similar_in_rawg name) ->
+        // games-wn573: close the preview, then open the search modal on the
+        // Games tab with the name prefilled and the RAWG search started.
+        let childModel, _ = Pages.GameDetail.State.update api (Pages.GameDetail.Types.Find_similar_in_rawg name) model.GameDetailModel
+        { model with GameDetailModel = childModel; SearchModal = Some (SearchModal.initFindInRawg name) },
+        Cmd.batch [
+            loadSearchLibraryCmd api
+            Cmd.ofMsg (Search_modal_msg (SearchModal.Query_changed name))
+        ]
+
     | Game_detail_msg childMsg ->
         let childModel, childCmd = Pages.GameDetail.State.update api childMsg model.GameDetailModel
         { model with GameDetailModel = childModel }, Cmd.map Game_detail_msg childCmd

@@ -173,5 +173,14 @@ let booksSearchModalTests =
             Expect.equal (pendingImportMediaType (FromRawg { Name = "x"; Year = 2020; Genres = []; Description = ""; CoverRef = None; BackdropRef = None; RawgId = None; RawgRating = None; SkipDuplicateCheck = false })) MediaType.Game "RAWG duplicates still open a game"
     ]
 
+let findInRawgTests =
+    testList "games-wn573: SearchModal opened by Find in RAWG" [
+        testCase "initFindInRawg opens on the Games tab with the name as the query" <| fun () ->
+            let m = initFindInRawg "Chrono Trigger"
+            Expect.equal m.Query "Chrono Trigger" "name prefilled"
+            Expect.equal m.ActiveTab Games "Games tab"
+    ]
+
 Mocha.runTests searchModalTests |> ignore
+Mocha.runTests findInRawgTests |> ignore
 Mocha.runTests booksSearchModalTests |> ignore

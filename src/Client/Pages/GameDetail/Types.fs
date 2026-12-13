@@ -209,3 +209,7 @@ type Msg =
     | Close_similar_preview
     | Add_similar_to_library of skipDuplicateCheck: bool
     | Similar_add_completed of steamAppId: int * Result<AddGameOutcome, string>
+    /// games-wn573: "Find in RAWG" on an entry without a Steam appId. The
+    /// page closes the preview; the root intercepts this message to open the
+    /// game search modal with `name` as the query.
+    | Find_similar_in_rawg of name: string

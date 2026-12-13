@@ -217,6 +217,34 @@ let similarGamesTests =
             Expect.isNone vm.YearText "no year"
             Expect.isNone vm.Description "no description"
 
+        testCase "games-wn573: preview action is Add to library with a Steam appId, Find in RAWG without" <| fun () ->
+            Expect.equal (similarPreviewVm (game 2 false)).Action AddToLibrary "steam entry adds directly"
+            let igdbOnly = { game 2 false with Source = Igdb; SteamAppId = None; IgdbId = Some 77 }
+            Expect.equal (similarPreviewVm igdbOnly).Action FindInRawg "igdb-only entry finds in RAWG"
+            Expect.isNone (similarPreviewVm igdbOnly).SteamUrl "no Steam link"
+
+        testCase "games-wn573: an IGDB-only entry opens the preview by its negated IGDB id and shows its IGDB cover" <| fun () ->
+            let igdbOnly = { game 2 false with Source = Igdb; SteamAppId = None; IgdbId = Some 77; CoverUrl = Some "https://images.igdb.com/t_cover_big/x.jpg" }
+            let (m: Model), _ = update noApi (Similar_loaded ("hades-2018", [ igdbOnly ])) (fst (init "hades-2018"))
+            let vm = similarCardVm igdbOnly
+            Expect.equal vm.ClickMsg (Some (Open_similar_preview -77)) "click opens preview"
+            Expect.equal vm.Cover igdbOnly.CoverUrl "IGDB cover"
+            let opened, _ = update noApi (Open_similar_preview -77) m
+            Expect.equal (previewOf opened).Game.IgdbId (Some 77) "preview opened"
+
+        testCase "games-wn573: an in-library IGDB entry links to the library game" <| fun () ->
+            let g = { game 2 true with Source = Igdb; SteamAppId = None; IgdbId = Some 77 }
+            let vm = similarCardVm g
+            Expect.equal vm.Href (Some "/games/lib-2") "href"
+            Expect.isNone vm.ClickMsg "no preview"
+
+        testCase "games-wn573: Find_similar_in_rawg closes the preview" <| fun () ->
+            let igdbOnly = { game 2 false with Source = Igdb; SteamAppId = None; IgdbId = Some 77 }
+            let (m: Model), _ = update noApi (Similar_loaded ("hades-2018", [ igdbOnly ])) (fst (init "hades-2018"))
+            let opened, _ = update noApi (Open_similar_preview -77) m
+            let closed, _ = update noApi (Find_similar_in_rawg igdbOnly.Name) opened
+            Expect.isNone closed.SimilarPreview "preview closed"
+
         testCase "steamStoreUrl points at the store page" <| fun () ->
             Expect.equal (steamStoreUrl 1145360) "https://store.steampowered.com/app/1145360/" "url"
     ]

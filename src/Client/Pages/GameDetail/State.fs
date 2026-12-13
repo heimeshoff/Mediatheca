@@ -120,6 +120,12 @@ let similarCardVm (game: SimilarGame) : SimilarCardVm =
           ShowNotInLibraryMarker = true
           ClickMsg = Some (Open_similar_preview (similarKey game)) }
 
+/// games-wn573: a Steam appId allows a direct add; otherwise the user finds
+/// the game in RAWG through the search modal.
+type PreviewAction =
+    | AddToLibrary
+    | FindInRawg
+
 /// games-h4xqd: what the preview overlay shows.
 type SimilarPreviewVm = {
     Name: string
@@ -129,8 +135,8 @@ type SimilarPreviewVm = {
     Description: string option
     /// `None` for an IGDB entry with no Steam appId (no store link).
     SteamUrl: string option
-    /// Whether "Add to library" is offered (needs a Steam appId; the RAWG path is games-wn573).
-    CanAdd: bool
+    /// Which primary action the preview offers (games-wn573).
+    Action: PreviewAction
     LinkTarget: string
 }
 
@@ -141,7 +147,7 @@ let similarPreviewVm (game: SimilarGame) : SimilarPreviewVm =
       YearText = game.ReleaseYear |> Option.map string
       Description = game.ShortDescription |> Option.filter (fun d -> not (System.String.IsNullOrWhiteSpace d))
       SteamUrl = game.SteamAppId |> Option.map steamStoreUrl
-      CanAdd = game.SteamAppId.IsSome
+      Action = if game.SteamAppId.IsSome then AddToLibrary else FindInRawg
       LinkTarget = "_blank" }
 
 /// Pure: the entry as it renders once added (Backlog, in the library).
@@ -234,6 +240,10 @@ let update (api: IMediathecaApi) (msg: Msg) (model: Model) : Model * Cmd<Msg> =
             | Error e ->
                 { model with SimilarPreview = Some { preview with IsAdding = false; Error = Some e } }, Cmd.none
         | _ -> model, Cmd.none
+
+    | Find_similar_in_rawg _ ->
+        // The root opens the search modal; here the preview just closes.
+        { model with SimilarPreview = None }, Cmd.none
 
     | Friends_loaded friends ->
         { model with AllFriends = friends }, Cmd.none

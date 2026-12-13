@@ -203,6 +203,12 @@ let init () : Model = {
     DuplicatePrompt = None
 }
 
+/// games-wn573: the modal as opened by "Find in RAWG" — on the Games tab with
+/// the game's name as the query. The caller fires `Query_changed name` next,
+/// which starts the debounced RAWG search.
+let initFindInRawg (name: string) : Model =
+    { init () with Query = name; ActiveTab = Games }
+
 /// The `Library_loaded` reducer step, pulled out as a plain function so the
 /// seeded-from-fetch path is directly testable (`SearchModal.test.fs`)
 /// without standing up the root `State.fs`/API plumbing around it.
