@@ -11,18 +11,18 @@ research touching this BC, and concept synthesis pages.
 
 <!-- task-counts:start -->
 - **Backlog:** 1
-- **Todo:** 1
-- **Doing:** 0
+- **Todo:** 0
+- **Doing:** 1
 - **Done:** 40
 <!-- task-counts:end -->
 
 ### Todo
 <!-- todo-list:start -->
-- **integration-z7qyc** — IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids (bug) — `todo/integration-z7qyc-igdb-similar-games-resolve-yearless-rom-names.md`
 <!-- todo-list:end -->
 
 ### Doing
 <!-- doing-list:start -->
+- **integration-z7qyc** — IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids (bug) — `doing/integration-z7qyc-igdb-similar-games-resolve-yearless-rom-names.md`
 <!-- no tasks in doing -->
 <!-- doing-list:end -->
 

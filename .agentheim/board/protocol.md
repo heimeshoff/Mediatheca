@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 14:28 -- Batch started: [integration-z7qyc]
+
+**Type:** Work / Batch start
+**Tasks:** integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+**Parallel:** no (1 worker — the whole ready set)
+
+---
+
 ## 2026-12-15 14:19 -- Modeling / Promoted: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
 
 **Type:** Modeling / Promote
