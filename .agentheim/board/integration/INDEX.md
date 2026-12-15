@@ -12,8 +12,8 @@ research touching this BC, and concept synthesis pages.
 <!-- task-counts:start -->
 - **Backlog:** 0
 - **Todo:** 0
-- **Doing:** 1
-- **Done:** 41
+- **Doing:** 0
+- **Done:** 42
 <!-- task-counts:end -->
 
 ### Todo
@@ -22,12 +22,12 @@ research touching this BC, and concept synthesis pages.
 
 ### Doing
 <!-- doing-list:start -->
-- **integration-h4wq8** — Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails (spike) — `doing/integration-h4wq8-igdb-id-via-hasheous.md`
 <!-- no tasks in doing -->
 <!-- doing-list:end -->
 
 ### Done (current-month entries live; older months archived verbatim under `done-archive/` — kept for prior-art search, ADR-0039 convention)
 <!-- done-list:start -->
+- **integration-h4wq8** — Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails (spike) — `done/integration-h4wq8-igdb-id-via-hasheous.md`
 - **integration-z7qyc** — IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids (bug) — `done/integration-z7qyc-igdb-similar-games-resolve-yearless-rom-names.md`
 - **integration-sk80c** — IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out (feature) — `done/integration-sk80c-igdb-similar-games-adapter-igdbid-resolution-cache.md`
 - **integration-trwd7** — IGDB credential — a Settings card stores the Twitch client id and secret, Test connection checks them, and the adapter keeps a cached Twitch app token that it renews on a 401 (feature) — `done/integration-trwd7-igdb-credential-settings-card-and-twitch-token.md`

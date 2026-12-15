@@ -1,7 +1,7 @@
 ---
 id: integration-h4wq8
 title: Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
-status: doing
+status: done
 type: spike
 context: integration
 created: 2026-12-15
@@ -10,7 +10,7 @@ depends_on: [integration-z7qyc]
 blocks: []
 tags: [igdb, similar-games, romm, hasheous]
 related_adrs: [ADR-0092, ADR-0093]
-related_research: []
+related_research: [hasheous-igdb-id-route-2026-12-15]
 prior_art: [integration-sk80c, integration-z7qyc, integration-c115e]
 ---
 
@@ -78,3 +78,21 @@ retry stamp, and the rule that a resolved IGDB id is always stored). A follow-up
 keep ADR-0093's invariant: a Hasheous-resolved id is stored through `Set_igdb_id` like any
 other. Code sites: `src/Server/SimilarGames.fs` (`resolveIgdbId`), `src/Server/Igdb.fs`, and
 the RomM client used by `RomMSync`.
+
+## Outcome
+
+Spike stopped with a recorded decision: **do not pursue a Hasheous route for IGDB id resolution.** Nothing was persisted and no code changed. Live read-only calls were made to harbour's RomM, hasheous.org and IGDB; scratch scripts and the DB copy lived in the OS scratchpad, outside the repo. No credential, token or host appears here or in the note below.
+
+**1. Misses.** Of the 13 RomM-linked games in the local copy of the harbour DB (2026-12-15), 11 have a RomM `igdb_id` (`GET /api/roms/{id}` returned it) and so resolve through the existing second step. The two with `igdb_id: null` are:
+- A Link to the Past (rom 11, hasheous_id 6225): resolves by name now. The live IGDB search for the ROM name returns the base game (id 1026, `game_type` 0) as the only exact-normalized-name hit after `moveTrailingArticle` and the `game_type = 0` filter (the other exact-text hit, 229416, is `game_type` 10 and is filtered out).
+- 2-in-1 Super Mario Bros. + Duck Hunt (rom 810, hasheous_id 23443, year 0): still unresolved. IGDB search for the full name returns nothing. IGDB only has "Super Mario Bros. / Duck Hunt" (id 69638, `game_type` 3, a bundle), which the strict exact-name rule correctly rejects.
+
+So exactly one game is still unresolved, and it carries a `hasheous_id`.
+
+**2. RomM first.** RomM's rom JSON has `igdb_id`, `hasheous_id` and a `hasheous_metadata` object, but `hasheous_metadata` holds only match flags (`tosec_match`, `nointro_match`, `ra_match`, `fbneo_match`, `mame_*`, `redump_match`, `whdload_match`, `puredos_match`). No IGDB id is nested anywhere under it, and `igdb_metadata` is `{}` for the two misses. RomM exposes no Hasheous-derived IGDB id.
+
+**3. Hasheous API.** `GET https://hasheous.org/api/v1/DataObjects/Game/{hasheous_id}` works with no auth (hash lookups exist too: `GET /api/v1/Lookup/ByHash/{md5|sha1|sha256|crc}/{hash}`; the swagger is at `/swagger/v1/swagger.json`). The response has `signatureDataObjects` and a `metadata` array with one entry per source; the IGDB entry has `status`, `matchMethod`, `link` and (when mapped) `id`. For a mapped game (Mega Man X, 4684) it reads `status: Mapped, matchMethod: Automatic, id: "1741", link: igdb.com/games/mega-man-x`. For both misses (6225 and 23443) the IGDB entry is `status: NotMapped, matchMethod: NoMatch` with a `nextSearch` months away, so **Hasheous resolved 0 of the 2 games lacking a RomM igdb_id, and 0 of the 1 still unresolved by name.** No rate-limit headers were seen on the few calls (served via Cloudflare); reliability was fine for the handful of calls but no limit was measured.
+
+**4. Decision.** Do not build a Hasheous step. The route could only help games RomM already could not map to IGDB, and Hasheous gets its IGDB mapping from the same kind of matching RomM does, so in practice the two agree (the one still-unresolved game is `NotMapped` in Hasheous too). A fourth step would add an HTTP dependency and a resolution-order step for zero current gain. Revisit if the library grows a game that has a `hasheous_id`, no RomM `igdb_id`, a failing name search, and an IGDB entry marked `Mapped` in Hasheous. Rom 810 itself remains unresolved by design: the strict exact-name rule, which exists to avoid guessing, keeps declining the IGDB bundle entry; the `IgdbUnresolved` stamp (ADR-0093) already gives it an empty rail with a 24h retry, which is the intended behaviour. No follow-up task is needed.
+
+Research note: `.agentheim/knowledge/research/hasheous-igdb-id-route-2026-12-15.md`.

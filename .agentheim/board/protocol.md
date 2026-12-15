@@ -5,6 +5,19 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 19:28 -- Task verified and completed: integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
+
+**Type:** Work / Task completion
+**Task:** integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
+**Summary:** Spike: no Hasheous route for IGDB ids — RomM carries no Hasheous IGDB id and Hasheous has no mapping for the one still-unresolved game
+**Duration:** 8m
+**Verification:** PASS (iteration 1)
+**Files changed:** 0
+**Tests added:** 0
+**ADRs written:** none
+
+---
+
 ## 2026-12-15 19:19 -- Batch started: [integration-h4wq8]
 
 **Type:** Work / Batch start
