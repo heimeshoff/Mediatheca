@@ -1,7 +1,7 @@
 ---
 id: games-ff2bb
 title: Add from IGDB — a not-owned IGDB similar-games entry without a Steam appId gets a primary "Add to library" action that creates the game from IGDB data (name, year, genres, summary, cover, backdrop) with IgdbId as its external id; "Find in RAWG" stays as a secondary action
-status: backlog
+status: todo
 type: feature
 context: games
 created: 2026-12-04
