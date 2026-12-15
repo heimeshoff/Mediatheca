@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 14:19 -- Modeling / Promoted: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+
+**Type:** Modeling / Promote
+**BC:** integration
+**From → To:** backlog → todo
+
+---
+
 ## 2026-12-15 14:19 -- Modeling / Refined: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
 
 **Type:** Modeling / Refine

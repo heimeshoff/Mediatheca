@@ -1,7 +1,7 @@
 ---
 id: integration-z7qyc
 title: IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
-status: backlog
+status: todo
 type: bug
 context: integration
 created: 2026-12-15
