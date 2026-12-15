@@ -5,6 +5,15 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 18:13 -- Modeling / Refined: integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
+
+**Type:** Modeling / Refine
+**BC:** integration
+**Status after:** todo
+**Summary:** Reshaped after integration-z7qyc shipped: the spike first lists the RomM games still unresolved and stops if there are none, then checks RomM's rom JSON for a Hasheous-derived IGDB id, and only then the Hasheous API. Live read-only calls are allowed. The acceptance criteria now name the research note's contents and the two possible outcomes.
+
+---
+
 ## 2026-12-15 14:44 -- Work session ended
 
 **Type:** Work / Session end
