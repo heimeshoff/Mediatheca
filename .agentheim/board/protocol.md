@@ -5,6 +5,15 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 19:34 -- Modeling / Refined: games-ff2bb - Add from IGDB
+
+**Type:** Modeling / Refine
+**BC:** games
+**Status after:** todo
+**Summary:** Shaped as a third creation path modeled on addGameFromSteamCore: new addGameFromIgdb RPC (server fetches IGDB data), reusing Add_game + Set_igdb_id (no new event), duplicate check by IgdbId then name, cover + backdrop downloaded to images/, identity card written at creation. Preview gets IGDB Add to library as primary action with Find in RAWG kept secondary. Out of scope: RAWG linking, IGDB game_modes facets, IGDB in search modal. Added design-system-001 dependency (styleguide gate).
+
+---
+
 ## 2026-12-15 19:28 -- Work session ended
 
 **Type:** Work / Session end
