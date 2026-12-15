@@ -5,6 +5,15 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 13:55 -- Capture / Captured: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+
+**Type:** Capture
+**BC:** integration
+**Filed to:** backlog
+**Summary:** IGDB similar games: stop caching unresolved IGDB ids for 30 days; resolve year-less, ROM-named games (e.g. A Link to the Past) by year-less search with normalised names
+
+---
+
 ## 2026-12-13 23:59 -- Work session ended
 
 **Type:** Work / Session end
