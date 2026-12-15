@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 19:19 -- Batch started: [integration-h4wq8]
+
+**Type:** Work / Batch start
+**Tasks:** integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
+**Parallel:** no (1 worker — the whole ready set)
+
+---
+
 ## 2026-12-15 18:13 -- Modeling / Promoted: integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
 
 **Type:** Modeling / Promote

@@ -1,7 +1,7 @@
 ---
 id: integration-h4wq8
 title: Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
-status: todo
+status: doing
 type: spike
 context: integration
 created: 2026-12-15
