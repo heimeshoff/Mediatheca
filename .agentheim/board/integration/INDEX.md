@@ -10,14 +10,15 @@ research touching this BC, and concept synthesis pages.
 ## Tasks by status
 
 <!-- task-counts:start -->
-- **Backlog:** 1
-- **Todo:** 0
+- **Backlog:** 0
+- **Todo:** 1
 - **Doing:** 0
 - **Done:** 41
 <!-- task-counts:end -->
 
 ### Todo
 <!-- todo-list:start -->
+- **integration-h4wq8** — Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails (spike) — `todo/integration-h4wq8-igdb-id-via-hasheous.md`
 <!-- todo-list:end -->
 
 ### Doing
@@ -55,7 +56,6 @@ research touching this BC, and concept synthesis pages.
 
 ### Backlog
 <!-- backlog-list:start -->
-- **integration-h4wq8** — Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails (spike) — `backlog/integration-h4wq8-igdb-id-via-hasheous.md`
 <!-- backlog-list:end -->
 
 

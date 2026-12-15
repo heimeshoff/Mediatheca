@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 18:13 -- Modeling / Promoted: integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
+
+**Type:** Modeling / Promote
+**BC:** integration
+**From → To:** backlog → todo
+
+---
+
 ## 2026-12-15 18:13 -- Modeling / Refined: integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
 
 **Type:** Modeling / Refine
