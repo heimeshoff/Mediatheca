@@ -1,7 +1,7 @@
 ---
 id: integration-z7qyc
 title: IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
-status: doing
+status: done
 type: bug
 context: integration
 created: 2026-12-15
@@ -9,7 +9,7 @@ completed:
 depends_on: []
 blocks: [integration-h4wq8]
 tags: [igdb, similar-games, romm]
-related_adrs: []
+related_adrs: [ADR-0093]
 related_research: []
 prior_art: [integration-sk80c]
 ---
@@ -118,3 +118,19 @@ Evidence (local copy of harbour DB, 2026-12-15):
 - `similar_game_fetch` holds an `Igdb` stamp for it with zero `similar_game_cache` rows.
   The read-side healing rule above covers this row.
 - The other 11 RomM-only games all have a year and a RomM `igdb_id`, and resolve fine.
+
+## Verifier note (iteration 1)
+
+**REASONS:**
+- Check 6 (ADRs for decisions): the diff adds a new caching policy with no ADR (`ADRS_WRITTEN: none`). `src/Server/SimilarGames.fs` introduces a third cache state beside ADR-0092's two: a persisted `similar_game_fetch.source = "IgdbUnresolved"` stamp (`unresolvedSource`), served as `[]` with no RomM/IGDB call for 24h (`unresolvedRetryAfter`), then retried in the foreground. ADR-0092 (`0092-similar-games-on-demand-cache-with-age-refresh.md`) only defines a 30-day stamped copy and "a failed fetch never stamps"; this departs from that model without amending or extending it.
+- Check 6: a second durable choice has no ADR — read-side healing of legacy empty `Igdb` stamps on games with NULL `igdb_id` instead of a data migration. It imposes a lasting constraint: a resolved game must always have `igdb_id` stored, or a genuinely empty IGDB list would be mistaken for an unresolved one.
+- The rationale lives only in the task's `## Notes`; task notes don't substitute for an ADR. The README delta records what, not why.
+- Everything else passes: all machine-checkable criteria covered by new tests; 1152/1152 Expecto pass from the worktree; scope limited to Igdb.fs, SimilarGames.fs and the test file; README delta anchors exist and bodies match the diff; no `.agentheim/` paths in the diff.
+
+**SUGGESTED_FIX:** Add an ADR in the `ADRS` block — an amendment to ADR-0092 or a new ADR referencing it — recording the `IgdbUnresolved` 24h retry stamp, the options considered (never stamp / 30-day stamp / short retry stamp; read-side healing vs migration) and why each was chosen, and stating the invariant that a resolved IGDB id must always be stored. No code change needed.
+
+**ITERATION_HINT:** likely-fixable
+
+## Outcome
+
+Fixed the IGDB similar-games gap for year-less, ROM-named games. In `src/Server/Igdb.fs`: new pure `moveTrailingArticle`, applied to the search text and to both sides of `pickUniqueHit` (unique-exact-hit rule unchanged); `searchBody` takes `year option` and omits the `first_release_date` window when `None`; `resolveBySearch` always searches. In `src/Server/SimilarGames.fs`: `igdbFetch` reports `Unresolved` separately from `Fetched []`; `refresh` stamps `IgdbUnresolved` with zero rows (no `Set_igdb_id`); `getSimilarGamesFull` serves `[]` without calls for an `IgdbUnresolved` stamp younger than 24h, retries in the foreground after that, and heals legacy empty `Igdb` stamps on games with NULL `igdb_id`. Six new tests in `tests/Server.Tests/IgdbSimilarGamesTests.fs`; the full Expecto suite passes (1152). The retry stamp, the read-side healing and the "resolved id is always stored" invariant are recorded in ADR-0093 (provisional `0093-igdb-unresolved-retry-stamp-and-read-side-healing.md`), which extends ADR-0092's cache model. The human-eye check on harbour remains for after deploy.

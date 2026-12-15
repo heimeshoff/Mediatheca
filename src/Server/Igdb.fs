@@ -196,6 +196,18 @@ module Igdb =
         |> Seq.toArray
         |> String
 
+    /// ROM-style trailing article back to the front of its segment (a segment
+    /// ends at " - ", at ": " or at the end): "Legend of Zelda, The - A Link
+    /// to the Past" -> "The Legend of Zelda - A Link to the Past".
+    let moveTrailingArticle (name: string) : string =
+        System.Text.RegularExpressions.Regex.Split(name, "( - |: )")
+        |> Array.mapi (fun i part ->
+            if i % 2 = 1 then part
+            else
+                let m = System.Text.RegularExpressions.Regex.Match(part, "^(.*), (the|an|a)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                if m.Success then $"{m.Groups.[2].Value} {m.Groups.[1].Value}" else part)
+        |> String.concat ""
+
     let private yearOfUnix (seconds: int64) : int =
         DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime.Year
 
@@ -215,10 +227,16 @@ module Igdb =
     let private escapeApicalypse (s: string) = s.Replace("\\", "\\\\").Replace("\"", "\\\"")
 
     /// The strict name + year search body (`game_type = 0`: main games only).
-    let searchBody (name: string) (year: int) : string =
-        let fromTs = DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds()
-        let toTs = DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds()
-        $"search \"{escapeApicalypse name}\"; fields name, first_release_date, game_type; where first_release_date >= {fromTs} & first_release_date < {toTs} & game_type = 0; limit 10;"
+    /// `year = None` searches without the release-year window.
+    let searchBody (name: string) (year: int option) : string =
+        let searchText = escapeApicalypse (moveTrailingArticle name)
+        match year with
+        | Some year ->
+            let fromTs = DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds()
+            let toTs = DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds()
+            $"search \"{searchText}\"; fields name, first_release_date, game_type; where first_release_date >= {fromTs} & first_release_date < {toTs} & game_type = 0; limit 10;"
+        | None ->
+            $"search \"{searchText}\"; fields name, first_release_date, game_type; where game_type = 0; limit 10;"
 
     let similarBody (igdbId: int) : string =
         $"fields similar_games.name, similar_games.first_release_date, similar_games.cover.image_id; where id = {igdbId};"
@@ -265,27 +283,25 @@ module Igdb =
             |> Map.ofList)
 
     /// A library game's name + year -> a unique IGDB id, or `None` (zero or
-    /// several exact-normalized-name hits, or no year: never guess).
+    /// several exact-normalized-name hits: never guess).
     let pickUniqueHit (gameName: string) (hits: IgdbSearchHit list) : int option =
-        let target = normalizeName gameName
-        match hits |> List.filter (fun h -> normalizeName h.Name = target) with
+        let norm (n: string) = normalizeName (moveTrailingArticle n)
+        let target = norm gameName
+        match hits |> List.filter (fun h -> norm h.Name = target) with
         | [ one ] -> Some one.Id
         | _ -> None
 
     /// Resolution by search. `Ok None` = the search ran but had no unique
-    /// exact hit (or the game has no release year, so no call is made).
+    /// exact hit.
     let resolveBySearch (httpClient: HttpClient) (cache: TokenCache) (throttle: Throttle) (config: IgdbConfig) (name: string) (year: int option)
         : Async<Result<int option, IgdbError>> =
         async {
-            match year with
-            | None -> return Ok None
-            | Some y ->
-                match! throttle.Run(fun () -> post httpClient cache config "games" (searchBody name y)) with
-                | Error e -> return Error e
-                | Ok json ->
-                    match decodeSearchHits json with
-                    | Error e -> return Error (IgdbHttpError (200, $"unreadable search response: {e}"))
-                    | Ok hits -> return Ok (pickUniqueHit name hits)
+            match! throttle.Run(fun () -> post httpClient cache config "games" (searchBody name year)) with
+            | Error e -> return Error e
+            | Ok json ->
+                match decodeSearchHits json with
+                | Error e -> return Error (IgdbHttpError (200, $"unreadable search response: {e}"))
+                | Ok hits -> return Ok (pickUniqueHit name hits)
         }
 
     /// Fetches the live list for `igdbId`, drops the source game itself and

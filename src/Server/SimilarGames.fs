@@ -120,9 +120,18 @@ module SimilarGames =
           FallbackCoverUrl = None }
 
     /// Which source serves a game's list, and with what fetch.
+    /// `Unresolved` = no IGDB id could be found (stamped `IgdbUnresolved`,
+    /// retried after 24h), as opposed to a resolved game with an empty list.
+    type private FetchOutcome =
+        | Fetched of MetadataCache.SimilarCacheItem list
+        | Unresolved
+
     type private Plan =
         | NoList
-        | Plan of source: string * fetch: Async<Result<MetadataCache.SimilarCacheItem list, string>>
+        | Plan of source: string * fetch: Async<Result<FetchOutcome, string>> * idStored: bool
+
+    let unresolvedSource = "IgdbUnresolved"
+    let unresolvedRetryAfter = System.TimeSpan.FromHours 24.0
 
     /// Fetches and, on success only, replaces the cached copy and stamps it.
     /// Uses its own connection (it may run detached from the request).
@@ -131,16 +140,20 @@ module SimilarGames =
         (now: unit -> System.DateTime)
         (slug: string)
         (source: string)
-        (fetch: Async<Result<MetadataCache.SimilarCacheItem list, string>>)
+        (fetch: Async<Result<FetchOutcome, string>>)
         : Async<MetadataCache.SimilarCacheItem list option> =
         async {
             try
                 let! result = fetch
                 match result with
-                | Ok items ->
+                | Ok (Fetched items) ->
                     use conn = factory ()
                     MetadataCache.replaceSimilarGames conn slug source items (now ())
                     return Some items
+                | Ok Unresolved ->
+                    use conn = factory ()
+                    MetadataCache.replaceSimilarGames conn slug unresolvedSource [] (now ())
+                    return Some []
                 | Error e ->
                     printfn "[similar-games] fetch failed for '%s': %s" slug e
                     return None
@@ -197,15 +210,15 @@ module SimilarGames =
         (config: Igdb.IgdbConfig)
         (slug: string)
         (row: GameRow)
-        : Async<Result<MetadataCache.SimilarCacheItem list, string>> =
+        : Async<Result<FetchOutcome, string>> =
         async {
             match! resolveIgdbId factory deps httpClient config slug row with
             | Error e -> return Error e
-            | Ok None -> return Ok []
+            | Ok None -> return Ok Unresolved
             | Ok (Some igdbId) ->
                 match! Igdb.fetchSimilar httpClient deps.TokenCache deps.Throttle config igdbId row.Name with
                 | Error e -> return Error (Igdb.describeError e)
-                | Ok entries -> return Ok (entries |> List.map ofIgdbEntry)
+                | Ok entries -> return Ok (Fetched (entries |> List.map ofIgdbEntry))
         }
 
     /// `startBackground` runs the stale-copy refresh detached (production:
@@ -230,26 +243,36 @@ module SimilarGames =
                         | Some appId ->
                             Plan ("Steam", async {
                                 let! r = Steam.getSimilarGames httpClient appId
-                                return r |> Result.map (List.map ofSteamItem) })
+                                return r |> Result.map (List.map ofSteamItem >> Fetched) },
+                                  true)
                         | None ->
                             let config = deps.GetConfig ()
                             if Igdb.isConfigured config then
-                                Plan ("Igdb", igdbFetch factory deps httpClient config slug row)
+                                Plan ("Igdb", igdbFetch factory deps httpClient config slug row, row.IgdbId.IsSome)
                             else NoList
                 match plan with
                 | NoList -> return []
-                | Plan (source, fetch) ->
+                | Plan (source, fetch, idStored) ->
                     let sourceKind = if source = "Igdb" then Igdb else SteamStore
                     let cached, fetched = MetadataCache.readSimilarGames conn slug
                     // A copy stamped by the other source (the game gained or
                     // lost a Steam appId) is not this source's copy: refetch.
-                    let cached, fetchedAt =
+                    let cached, fetchedAt, unresolvedStamp =
                         match fetched with
-                        | Some (s, t) when s = source -> cached, Some t
-                        | _ -> [], None
+                        | Some (s, t) when s = source ->
+                            // An `Igdb` stamp with no rows on a game with no stored
+                            // IgdbId predates the unresolved stamp: heal it.
+                            cached, Some t, (source = "Igdb" && List.isEmpty cached && not idStored)
+                        | Some (s, t) when source = "Igdb" && s = unresolvedSource -> [], Some t, true
+                        | _ -> [], None, false
                     let! items =
                         async {
                             match fetchedAt with
+                            | Some t when unresolvedStamp ->
+                                if now () - t <= unresolvedRetryAfter then return []
+                                else
+                                    let! fresh = refresh factory now slug source fetch
+                                    return fresh |> Option.defaultValue []
                             | Some t when now () - t <= staleAfter -> return cached
                             | Some _ ->
                                 startBackground (async { do! refresh factory now slug source fetch |> Async.Ignore })

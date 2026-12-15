@@ -238,6 +238,82 @@ let adapterTests =
     ]
 
 [<Tests>]
+let z7qycTests =
+    let zelda = "Legend of Zelda, The - A Link to the Past"
+    let zeldaHit = """[{"id":100,"name":"The Legend of Zelda: A Link to the Past","game_type":0}]"""
+    let fetchSource (db: TestDb.TempDb) =
+        use cmd = db.Connection.CreateCommand()
+        cmd.CommandText <- "SELECT source FROM similar_game_fetch WHERE game_slug = 'zelda'"
+        match cmd.ExecuteScalar() with null -> "" | o -> string o
+    testList "IGDB year-less / ROM-named resolution (integration-z7qyc)" [
+
+        testCase "moveTrailingArticle" <| fun _ ->
+            Expect.equal (Igdb.moveTrailingArticle zelda) "The Legend of Zelda - A Link to the Past" "dash segment"
+            Expect.equal (Igdb.moveTrailingArticle "Legend of Zelda, The") "The Legend of Zelda" "end"
+            Expect.equal (Igdb.moveTrailingArticle "Simpsons, the: Hit & Run") "the Simpsons: Hit & Run" "colon"
+            Expect.equal (Igdb.moveTrailingArticle "The Legend of Zelda") "The Legend of Zelda" "unchanged"
+            Expect.equal (Igdb.moveTrailingArticle "Theme Park") "Theme Park" "unchanged"
+
+        testCase "pickUniqueHit handles ROM-style names, never guesses" <| fun _ ->
+            let hit id : Igdb.IgdbSearchHit = { Id = id; Name = "The Legend of Zelda: A Link to the Past" }
+            Expect.equal (Igdb.pickUniqueHit zelda [ hit 5 ]) (Some 5) "unique"
+            Expect.isNone (Igdb.pickUniqueHit zelda [ hit 5; hit 6 ]) "ambiguous"
+
+        testCase "searchBody: year-less has no window, with year keeps it" <| fun _ ->
+            let b = Igdb.searchBody "X" None
+            Expect.stringContains b "game_type = 0" "main games"
+            Expect.stringContains b "limit 10" "limit"
+            Expect.isFalse (b.Contains "first_release_date >=") "no window"
+            Expect.stringContains (Igdb.searchBody "X" (Some 2018)) "first_release_date >= 1514764800" "window"
+
+        testCase "year-less ROM-named game resolves, stores id and stamps Igdb" <| fun _ ->
+            use db = new TestDb.TempDb(bootstrap)
+            addGame db.Connection "zelda" zelda 0 None (Some 7) None
+            let h = handler { emptyWorld with Search = zeldaHit; Similar = twoEntries }
+            let stored = ResizeArray()
+            let r = run (deps credentialed stored) db h t0 "zelda"
+            Expect.equal r.Length 2 "list"
+            Expect.equal (List.ofSeq stored) [ "zelda", 100 ] "stored"
+            Expect.equal (fetchSource db) "Igdb" "stamp"
+            let searches = igdbApiBodies h |> List.filter (fun (_, b) -> b.StartsWith "search")
+            Expect.equal searches.Length 1 "one search"
+            Expect.isFalse ((snd searches.Head).Contains "first_release_date >=") "no window"
+            Expect.stringContains (snd searches.Head) "The Legend of Zelda - A Link" "article fronted"
+
+        testCase "unresolved: [] , IgdbUnresolved stamp, no rows, no store; 24h retry" <| fun _ ->
+            use db = new TestDb.TempDb(bootstrap)
+            addGame db.Connection "zelda" zelda 0 None (Some 7) None
+            let h = handler emptyWorld
+            let stored = ResizeArray()
+            let d = deps credentialed stored
+            Expect.isEmpty (run d db h t0 "zelda") "empty"
+            Expect.equal (fetchSource db) "IgdbUnresolved" "stamp"
+            Expect.equal (scalar db.Connection "SELECT COUNT(*) FROM similar_game_cache") 0L "no rows"
+            Expect.isEmpty stored "no store"
+            let before = allCalls h
+            Expect.isEmpty (run d db h (t0.AddHours 23.0) "zelda") "still empty"
+            Expect.equal (allCalls h) before "no call within 24h"
+            let h2 = handler { emptyWorld with Search = zeldaHit; Similar = twoEntries }
+            let r = run d db h2 (t0.AddHours 25.0) "zelda"
+            Expect.equal r.Length 2 "resolved after 24h"
+            Expect.equal (fetchSource db) "Igdb" "stamp replaced"
+
+        testCase "legacy Igdb stamp with zero rows and no igdb_id is retried; with igdb_id it is not" <| fun _ ->
+            use db = new TestDb.TempDb(bootstrap)
+            addGame db.Connection "zelda" zelda 0 None (Some 7) None
+            exec db.Connection (sprintf "INSERT INTO similar_game_fetch (game_slug, fetched_at, source) VALUES ('zelda', '%s', 'Igdb')" (t0.ToString "o"))
+            let h = handler { emptyWorld with Search = zeldaHit; Similar = twoEntries }
+            let d = deps credentialed (ResizeArray())
+            Expect.equal (run d db h (t0.AddHours 25.0) "zelda").Length 2 "retried"
+            use db2 = new TestDb.TempDb(bootstrap)
+            addGame db2.Connection "zelda" zelda 0 None (Some 7) (Some 100)
+            exec db2.Connection (sprintf "INSERT INTO similar_game_fetch (game_slug, fetched_at, source) VALUES ('zelda', '%s', 'Igdb')" (t0.ToString "o"))
+            let h2 = handler { emptyWorld with Similar = twoEntries }
+            Expect.isEmpty (run d db2 h2 (t0.AddDays 5.0) "zelda") "served from cache"
+            Expect.equal (allCalls h2) 0 "no call"
+    ]
+
+[<Tests>]
 let throttleTests =
     testList "IGDB throttle (integration-sk80c)" [
 

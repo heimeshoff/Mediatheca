@@ -5,6 +5,32 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 14:44 -- Task verified and completed: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+
+**Type:** Work / Task completion
+**Task:** integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+**Summary:** IGDB similar games resolve year-less, ROM-named games; unresolved ids get a 24h IgdbUnresolved retry stamp
+**Duration:** 22m
+**Verification:** PASS (iteration 2)
+**Result source:** transcript · layout both+sentinel · sidecar missing (iteration 1: sidecar · layout both+sentinel · sidecar present)
+**Files changed:** 3
+**Tests added:** 6
+**ADRs written:** ADR-0093
+**README delta:** README.md §Ubiquitous language anchors "IgdbId" and "IGDB similar-games adapter": appended-fallback — applyReadmeDelta did not find the section and appended both bullets at end of file; the conductor moved them in place over the existing bullets by hand (same behaviour as integration-trwd7 / integration-sk80c)
+
+---
+
+## 2026-12-15 14:38 -- Verification failed: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+
+**Type:** Work / Verification failure
+**Task:** integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+**Iteration:** 1 of 3
+**Reasons:** check 6 — IgdbUnresolved 24h retry stamp extends ADR-0092 without an ADR, read-side healing of legacy empty Igdb stamps (and its stored-igdb_id invariant) without an ADR; all other checks pass (1152/1152)
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
 ## 2026-12-15 14:28 -- Batch started: [integration-z7qyc]
 
 **Type:** Work / Batch start
