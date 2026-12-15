@@ -5,6 +5,25 @@ Newest entries on top.
 
 ---
 
+## 2026-12-15 14:19 -- Modeling / Refined: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
+
+**Type:** Modeling / Refine
+**BC:** integration
+**Status after:** todo
+**Summary:** Root cause pinned (no search without a year; trailing ", The" defeats normalizeName). Decided: 24h IgdbUnresolved retry stamp with read-side healing of old zero-row Igdb stamps, year-less search, trailing-article rule only; acceptance criteria written.
+**Split into:** integration-h4wq8 (Hasheous route spike, backlog)
+
+---
+
+## 2026-12-15 14:19 -- Modeling / Captured: integration-h4wq8 - Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails
+
+**Type:** Modeling / Capture
+**BC:** integration
+**Filed to:** backlog
+**Summary:** Spike split off integration-z7qyc refinement: resolve IGDB ids via RomM hasheous_id as a fourth route.
+
+---
+
 ## 2026-12-15 13:55 -- Capture / Captured: integration-z7qyc - IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids
 
 **Type:** Capture

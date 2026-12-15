@@ -10,7 +10,7 @@ research touching this BC, and concept synthesis pages.
 ## Tasks by status
 
 <!-- task-counts:start -->
-- **Backlog:** 1
+- **Backlog:** 2
 - **Todo:** 0
 - **Doing:** 0
 - **Done:** 40
@@ -54,6 +54,7 @@ research touching this BC, and concept synthesis pages.
 
 ### Backlog
 <!-- backlog-list:start -->
+- **integration-h4wq8** — Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails (spike) — `backlog/integration-h4wq8-igdb-id-via-hasheous.md`
 - **integration-z7qyc** — IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids (bug) — `backlog/integration-z7qyc-igdb-similar-games-resolve-yearless-rom-names.md`
 <!-- backlog-list:end -->
 
