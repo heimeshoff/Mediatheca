@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-16 17:33 -- Batch started: [games-ff2bb]
+
+**Type:** Work / Batch start
+**Tasks:** games-ff2bb - Add from IGDB — a not-owned IGDB similar-games entry without a Steam appId gets a primary "Add to library" action that creates the game from IGDB data (name, year, genres, summary, cover, backdrop) with IgdbId as its external id; "Find in RAWG" stays as a secondary action
+**Parallel:** no (1 worker — the whole ready set)
+
+---
+
 ## 2026-12-15 19:34 -- Modeling / Promoted: games-ff2bb - Add from IGDB — a not-owned IGDB similar-games entry without a Steam appId gets a primary "Add to library" action that creates the game from IGDB data (name, year, genres, summary, cover, backdrop) with IgdbId as its external id; "Find in RAWG" stays as a secondary action
 
 **Type:** Modeling / Promote
