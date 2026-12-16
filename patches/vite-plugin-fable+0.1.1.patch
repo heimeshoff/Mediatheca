@@ -1,0 +1,12 @@
+diff --git a/node_modules/vite-plugin-fable/index.js b/node_modules/vite-plugin-fable/index.js
+--- a/node_modules/vite-plugin-fable/index.js
++++ b/node_modules/vite-plugin-fable/index.js
+@@ -405,7 +405,7 @@ export default function fablePlugin(userConfig) {
+       try {
+         logInfo("buildStart", "Starting daemon");
+         state.dotnetProcess = spawn("dotnet", [fableDaemon, "--stdio"], {
+-          shell: true,
++          shell: false,
+           stdio: "pipe",
+         });
+         state.endpoint = new JSONRPCEndpoint(
