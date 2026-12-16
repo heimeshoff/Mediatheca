@@ -5,6 +5,30 @@ Newest entries on top.
 
 ---
 
+## 2026-12-16 18:35 -- Task verified and completed: games-ff2bb - Add from IGDB — a not-owned IGDB similar-games entry without a Steam appId gets a primary "Add to library" action that creates the game from IGDB data (name, year, genres, summary, cover, backdrop) with IgdbId as its external id; "Find in RAWG" stays as a secondary action
+
+**Type:** Work / Task completion
+**Task:** games-ff2bb - Add from IGDB — a not-owned IGDB similar-games entry without a Steam appId gets a primary "Add to library" action that creates the game from IGDB data (name, year, genres, summary, cover, backdrop) with IgdbId as its external id; "Find in RAWG" stays as a secondary action
+**Summary:** add a game from IGDB from the Similar games rail — Add_game with no RAWG id plus Set_igdb_id, local cover and backdrop, identity card; Find in RAWG kept as secondary
+**Duration:** 53m
+**Verification:** PASS (iteration 2)
+**Files changed:** 8
+**Tests added:** 11
+**ADRs written:** none
+
+---
+
+## 2026-12-16 18:26 -- Verification failed: games-ff2bb - Add from IGDB
+
+**Type:** Work / Verification failure
+**Task:** games-ff2bb - Add from IGDB
+**Iteration:** 1 of 3
+**Reasons:** README_DELTA empty while the diff changes documented games language (Find in RAWG entry, new addGameFromIgdb creation path, Game RAWG-id wording, Description sanitizer creation paths); code and tests pass
+**Iteration hint:** likely-fixable
+**Next:** re-dispatched worker
+
+---
+
 ## 2026-12-16 17:33 -- Batch started: [games-ff2bb]
 
 **Type:** Work / Batch start

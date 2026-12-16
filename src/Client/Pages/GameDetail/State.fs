@@ -137,6 +137,8 @@ type SimilarPreviewVm = {
     SteamUrl: string option
     /// Which primary action the preview offers (games-wn573).
     Action: PreviewAction
+    /// games-ff2bb: "Find in RAWG" stays as a secondary action for an IGDB-only entry.
+    ShowFindInRawg: bool
     LinkTarget: string
 }
 
@@ -147,14 +149,15 @@ let similarPreviewVm (game: SimilarGame) : SimilarPreviewVm =
       YearText = game.ReleaseYear |> Option.map string
       Description = game.ShortDescription |> Option.filter (fun d -> not (System.String.IsNullOrWhiteSpace d))
       SteamUrl = game.SteamAppId |> Option.map steamStoreUrl
-      Action = if game.SteamAppId.IsSome then AddToLibrary else FindInRawg
+      Action = if game.SteamAppId.IsSome || game.IgdbId.IsSome then AddToLibrary else FindInRawg
+      ShowFindInRawg = game.SteamAppId.IsNone && game.IgdbId.IsSome
       LinkTarget = "_blank" }
 
 /// Pure: the entry as it renders once added (Backlog, in the library).
-let markInLibrary (appId: int) (slug: string) (name: string) (games: SimilarGame list) : SimilarGame list =
+let markInLibrary (key: int) (slug: string) (name: string) (games: SimilarGame list) : SimilarGame list =
     games
     |> List.map (fun g ->
-        if g.SteamAppId = Some appId then
+        if similarKey g = key then
             { g with InLibrary = Some { Slug = slug; Name = name; CoverRef = None; Status = GameStatus.Backlog } }
         else g)
 
@@ -223,11 +226,23 @@ let update (api: IMediathecaApi) (msg: Msg) (model: Model) : Model * Cmd<Msg> =
             Cmd.OfAsync.either api.addGameFromSteam request
                 (fun r -> Similar_add_completed (appId, r))
                 (fun ex -> Similar_add_completed (appId, Error ex.Message))
+        | Some preview when not preview.IsAdding && preview.Game.IgdbId.IsSome ->
+            // games-ff2bb: an IGDB entry without a Steam appId is added from
+            // IGDB data; keyed by the rail identity (negated IGDB id).
+            let key = similarKey preview.Game
+            let request : AddGameFromIgdbRequest = {
+                IgdbId = preview.Game.IgdbId.Value
+                SkipDuplicateCheck = skipDuplicateCheck
+            }
+            { model with SimilarPreview = Some { preview with IsAdding = true; Duplicate = None; Error = None } },
+            Cmd.OfAsync.either api.addGameFromIgdb request
+                (fun r -> Similar_add_completed (key, r))
+                (fun ex -> Similar_add_completed (key, Error ex.Message))
         | _ -> model, Cmd.none
 
     | Similar_add_completed (appId, result) ->
         match model.SimilarPreview with
-        | Some preview when preview.Game.SteamAppId = Some appId ->
+        | Some preview when similarKey preview.Game = appId ->
             match result with
             | Ok (AddGameOutcome.Created newSlug) ->
                 let games =

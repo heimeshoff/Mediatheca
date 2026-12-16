@@ -220,7 +220,10 @@ let similarGamesTests =
         testCase "games-wn573: preview action is Add to library with a Steam appId, Find in RAWG without" <| fun () ->
             Expect.equal (similarPreviewVm (game 2 false)).Action AddToLibrary "steam entry adds directly"
             let igdbOnly = { game 2 false with Source = Igdb; SteamAppId = None; IgdbId = Some 77 }
-            Expect.equal (similarPreviewVm igdbOnly).Action FindInRawg "igdb-only entry finds in RAWG"
+            Expect.equal (similarPreviewVm { igdbOnly with IgdbId = None }).Action FindInRawg "entry with no ids can only find in RAWG"
+            Expect.equal (similarPreviewVm igdbOnly).Action AddToLibrary "games-ff2bb: igdb-only entry adds from IGDB"
+            Expect.isTrue (similarPreviewVm igdbOnly).ShowFindInRawg "Find in RAWG kept as secondary"
+            Expect.isFalse (similarPreviewVm (game 2 false)).ShowFindInRawg "steam entries have no secondary"
             Expect.isNone (similarPreviewVm igdbOnly).SteamUrl "no Steam link"
 
         testCase "games-wn573: an IGDB-only entry opens the preview by its negated IGDB id and shows its IGDB cover" <| fun () ->
@@ -244,6 +247,30 @@ let similarGamesTests =
             let opened, _ = update noApi (Open_similar_preview -77) m
             let closed, _ = update noApi (Find_similar_in_rawg igdbOnly.Name) opened
             Expect.isNone closed.SimilarPreview "preview closed"
+
+        testCaseAsync "games-ff2bb: Add_similar_to_library on an IGDB-only entry calls addGameFromIgdb and flips the card on success" <| async {
+            let mutable captured : AddGameFromIgdbRequest option = None
+            let api : IMediathecaApi =
+                createObj [
+                    "addGameFromIgdb" ==> (fun (r: AddGameFromIgdbRequest) ->
+                        captured <- Some r
+                        async { return Ok (AddGameOutcome.Created "retro-1990") })
+                ] |> unbox
+            let igdbOnly = { game 2 false with Source = Igdb; SteamAppId = None; IgdbId = Some 77 }
+            let (m0: Model), _ = update api (Similar_loaded ("hades-2018", [ igdbOnly ])) (fst (init "hades-2018"))
+            let opened, _ = update api (Open_similar_preview -77) m0
+            let m, cmd = update api (Add_similar_to_library false) opened
+            Expect.isTrue (previewOf m).IsAdding "adding in flight"
+            let! dispatched = runCmd cmd
+            Expect.equal captured.Value.IgdbId 77 "igdb id"
+            Expect.isFalse captured.Value.SkipDuplicateCheck "checks duplicates"
+            Expect.isTrue (dispatched |> List.exists (function Similar_add_completed (-77, Ok (AddGameOutcome.Created "retro-1990")) -> true | _ -> false)) "completion keyed by rail key"
+            let done_, _ = update api (Similar_add_completed (-77, Ok (AddGameOutcome.Created "retro-1990"))) m
+            Expect.isNone done_.SimilarPreview "overlay closed"
+            match done_.SimilarGames with
+            | SimilarLoaded [ g ] -> Expect.equal (g.InLibrary |> Option.map (fun l -> l.Slug)) (Some "retro-1990") "card flipped"
+            | _ -> failtest "expected loaded"
+        }
 
         testCase "steamStoreUrl points at the store page" <| fun () ->
             Expect.equal (steamStoreUrl 1145360) "https://store.steampowered.com/app/1145360/" "url"

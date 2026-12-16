@@ -1673,6 +1673,99 @@ module Api =
                 return Error (sprintf "Failed to add game from Steam: %s" ex.Message)
         }
 
+    /// games-ff2bb: creates a game from IGDB data alone (no RAWG, no Steam).
+    /// `Add_game` (RawgId = None) then the idempotent `Set_igdb_id`; the
+    /// identity card is written here on the creation path (ADR-0043/0045).
+    let private addGameFromIgdbCore
+        (conn: SqliteConnection)
+        (httpClient: HttpClient)
+        (imageBasePath: string)
+        (projectionHandlers: Projection.ProjectionHandler list)
+        (igdbConfig: Igdb.IgdbConfig)
+        (tokenCache: Igdb.TokenCache)
+        (throttle: Igdb.Throttle)
+        (request: AddGameFromIgdbRequest)
+        : Async<Result<AddGameOutcome, string>> =
+        async {
+            try
+                if not (Igdb.isConfigured igdbConfig) then
+                    return Error (Igdb.describeError Igdb.NotConfigured)
+                else
+                    let existingByIgdb =
+                        if request.SkipDuplicateCheck then None
+                        else
+                            GameProjection.findByIgdbId conn request.IgdbId
+                            |> Option.map (fun slug ->
+                                match GameProjection.getBySlug conn slug with
+                                | Some g -> slug, g.Name
+                                | None -> slug, "")
+                    match existingByIgdb with
+                    | Some (existingSlug, existingName) ->
+                        return Ok (Duplicate_found (existingSlug, existingName))
+                    | None ->
+                        match! Igdb.fetchGameDetails httpClient tokenCache throttle igdbConfig request.IgdbId with
+                        | Error e -> return Error (Igdb.describeError e)
+                        | Ok None -> return Error (sprintf "IGDB has no game with id %d" request.IgdbId)
+                        | Ok (Some details) ->
+                            let byName =
+                                if request.SkipDuplicateCheck then None
+                                else
+                                    match GameProjection.findByName conn details.Name with
+                                    | (existingSlug, _) :: _ ->
+                                        match GameProjection.getBySlug conn existingSlug with
+                                        | Some g -> Some (existingSlug, g.Name)
+                                        | None -> Some (existingSlug, details.Name)
+                                    | [] -> None
+                            match byName with
+                            | Some (existingSlug, existingName) ->
+                                return Ok (Duplicate_found (existingSlug, existingName))
+                            | None ->
+                                let year = details.ReleaseYear |> Option.defaultValue 0
+                                let baseSlug = Slug.gameSlug details.Name (if year > 0 then year else 2000)
+                                let slug = generateUniqueSlug conn Games.streamId baseSlug
+                                let sid = Games.streamId slug
+
+                                let! coverRef = Igdb.downloadCover httpClient details slug imageBasePath
+                                let! backdropRef = Igdb.downloadBackdrop httpClient details slug imageBasePath
+
+                                let gameData: Games.GameAddedData = {
+                                    Name = details.Name
+                                    Year = year
+                                    Genres = details.Genres
+                                    Description = details.Summary
+                                    ShortDescription = ""
+                                    WebsiteUrl = details.WebsiteUrl
+                                    CoverRef = coverRef
+                                    BackdropRef = backdropRef
+                                    RawgId = None
+                                    RawgRating = None
+                                }
+
+                                let run command =
+                                    executeCommandCore
+                                        conn sid
+                                        Games.Serialization.fromStoredEvent
+                                        Games.reconstitute
+                                        Games.decide
+                                        Games.Serialization.toEventData
+                                        command
+                                        projectionHandlers
+
+                                match run (Games.Add_game gameData) with
+                                | Error e -> return Error e
+                                | Ok () ->
+                                    run (Games.Set_igdb_id request.IgdbId) |> ignore
+                                    MetadataCache.upsertGameIdentityCard conn slug {
+                                        Description = details.Summary
+                                        ShortDescription = ""
+                                        WebsiteUrl = details.WebsiteUrl
+                                    }
+                                    MetadataCache.stampDescriptionFetched conn slug
+                                    return Ok (Created slug)
+            with ex ->
+                return Error (sprintf "Failed to add game from IGDB: %s" ex.Message)
+        }
+
     /// integration-dvbjp (ADR-0028): the ONE generic "run this DB touch,
     /// possibly under a lock" abstraction `addBookToLibraryImpl`/
     /// `createBookFromAudibleItem` thread through below. A plain function
@@ -3861,6 +3954,14 @@ module Api =
             addGameFromSteam = fun request -> async {
                 use conn = factory ()
                 return! addGameFromSteamCore conn httpClient imageBasePath projectionHandlers request
+            }
+
+            addGameFromIgdb = fun request -> async {
+                use conn = factory ()
+                let config : Igdb.IgdbConfig =
+                    { ClientId = SettingsStore.getSetting conn "igdb_client_id" |> Option.defaultValue ""
+                      ClientSecret = SettingsStore.getSetting conn "igdb_client_secret" |> Option.defaultValue "" }
+                return! addGameFromIgdbCore conn httpClient imageBasePath projectionHandlers config igdbTokenCache igdbThrottle request
             }
 
             addGame = fun request -> async {

@@ -1,7 +1,7 @@
 ---
 id: games-ff2bb
 title: Add from IGDB — a not-owned IGDB similar-games entry without a Steam appId gets a primary "Add to library" action that creates the game from IGDB data (name, year, genres, summary, cover, backdrop) with IgdbId as its external id; "Find in RAWG" stays as a secondary action
-status: doing
+status: done
 type: feature
 context: games
 created: 2026-12-04
@@ -59,3 +59,47 @@ A third creation path beside RAWG's `addGame` and Steam's `addGameFromSteam`, mo
 - **Description backfill:** `MetadataCache.findGamesNeedingDescriptionBackfill` only selects games with a `steam_app_id` or `rawg_id`, so an IGDB-only game is never a candidate. That is fine: the summary is written at creation. No stamp is needed, but stamping `description_fetched_at` at add would also be harmless.
 - **npm build in the worktree:** the `&` in the repo path broke `npm run build` for integration-sk80c's worker. A worker may need to verify via `dotnet build src/Client/Client.fsproj` plus a build from a path without `&`.
 - Refined 2026-12-15 with Marco. Decisions: primary IGDB add with Find in RAWG kept as secondary; IGDB-only (no RAWG linking); cover and backdrop downloaded locally; no facets from game_modes; no new event (reuse `Add_game` + `Set_igdb_id`).
+
+## Verifier note (iteration 1)
+
+**REASONS:**
+- Check 5 (BC README sync): `README_DELTA` was empty, but the diff changes domain behavior the games README describes:
+  - **Find in RAWG** (README line ~180) still calls it *the* preview action for a not-owned entry with no Steam appId, and says only Steam entries get "Add to library". Now `similarPreviewVm` (State.fs ~152-153) makes "Add to library" primary for any entry with `IgdbId = Some _`; Find in RAWG is secondary (`ShowFindInRawg`), and the only action for entries with neither id.
+  - No ubiquitous-language entry for the new third creation path `addGameFromIgdb` / `Api.addGameFromIgdbCore` (`Add_game` with RawgId = None, then `Set_igdb_id`, local IGDB cover/backdrop, identity card from plain summary), parallel to how `addGameFromSteam` is documented under **Search source toggles**.
+  - **Game** entry (line ~14) says a Game "Carries a RAWG id (canonical metadata)" — IGDB-only games without a RAWG id now exist.
+  - **Description sanitizer** entry (line ~174) lists "every creation path" writing the identity card / plain-text Description; the IGDB path is missing.
+- Checks 1-3 passed. Server 1162/1162; vite build OK; client vitest 190/190 tests pass (exit 1 only from unrelated `src/Client/Pages/Settings/IgdbCard.test.fs` from integration-trwd7, not in Client.fsproj — candidate backlog item).
+
+**SUGGESTED_FIX:** Add a README_DELTA that (1) rewrites the Find in RAWG entry (IGDB add primary, Find in RAWG secondary), (2) adds an entry for the `addGameFromIgdb` / `addGameFromIgdbCore` creation path, (3) amends the Game entry so a Game may carry no RAWG id (IGDB-only), (4) adds the IGDB path to the Description sanitizer entry's creation paths. No code changes needed.
+
+**ITERATION_HINT:** likely-fixable
+
+## Outcome
+
+Added the third game creation path, `addGameFromIgdb` (`AddGameFromIgdbRequest = { IgdbId; SkipDuplicateCheck }`, `IMediathecaApi` in `src/Shared/Shared.fs`). Server: `addGameFromIgdbCore` in `src/Server/Api.fs` follows the Steam template.
+- With no IGDB credential it returns Error before any IGDB call or write.
+- It checks duplicates by IgdbId, then by exact case-insensitive name against the fetched IGDB name. `SkipDuplicateCheck` bypasses both.
+- It fetches the game with one throttled IGDB `POST /v4/games` (new `Igdb.fetchGameDetails`, `decodeGameDetails` and image helpers in `src/Server/Igdb.fs`).
+- It creates the game with `Add_game` (RawgId None, plain-text summary, Year 0 when no release date) and then `Set_igdb_id`. No new event.
+- It downloads the cover to `posters/game-{slug}.jpg` and the backdrop (first artwork, else first screenshot) to `backdrops/game-{slug}.jpg`. A missing or failed image gives None and the add still succeeds.
+- It writes the identity card with the summary and stamps description-fetched.
+
+Client (`Pages/GameDetail/State.fs`, `Views.fs`):
+- An IGDB-only entry's preview now has "Add to library" as the primary action. `Add_similar_to_library` dispatches `addGameFromIgdb` when there is no Steam appId.
+- "Find in RAWG" is a secondary ghost button (`ShowFindInRawg`).
+- In-flight and completed state reuse the rail key `similarKey` (negated IGDB id), and `markInLibrary` now matches by that key.
+- Duplicate handling is unchanged.
+
+Tests:
+- 10 new Expecto tests in `tests/Server.Tests/AddGameFromIgdbTests.fs` cover credential, creation, Year 0, both duplicate kinds with skip, cover/backdrop/screenshot fallback/no images, identity card and IgdbId lookup.
+- 1 new client test in `SimilarGames.test.fs`, plus the updated wn573 preview-action assertions.
+- The full server suite passes (1162 tests).
+- `dotnet build src/Client/Client.fsproj` (Fable typecheck, which includes the client test file) succeeds.
+- I could not run the Vitest client unit tests in this environment. The `&` in the repo path makes vite-node resolve the fable-library import as a cross-drive relative path under every subst/junction workaround. Please run `npm run test:client` and `npm run build` from a path without `&`.
+
+Notes:
+- The official website is picked from `websites.url` with `websites.type = 1` (IGDB's website_type id for the official site). This is not verified against live IGDB, so confirm it when you check the running app.
+- The InLibrary-after-add criterion is covered through `GameProjection.findByIgdbId`, which `SimilarGames` uses to mark entries.
+- The [human-eye] criterion was not verified.
+
+**Conductor note (verification):** the verifier ran the client checks the worker could not: `node node_modules/vite/bin/vite.js build` exit 0; Vitest 190/190 tests pass (SimilarGames.test.fs 27/27), with the suite's exit 1 caused only by the pre-existing, unregistered `src/Client/Pages/Settings/IgdbCard.test.fs` (integration-trwd7). PASS on iteration 2 after a README_DELTA was added.

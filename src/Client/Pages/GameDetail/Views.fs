@@ -746,6 +746,13 @@ let private similarPreviewModal (preview: SimilarPreview) (dispatch: Msg -> unit
                     prop.onClick (fun _ -> dispatch (Add_similar_to_library false))
                     prop.text (if preview.IsAdding then "Adding…" else "Add to library")
                 ]
+                if vm.ShowFindInRawg then
+                    Daisy.button.button [
+                        button.ghost
+                        prop.disabled preview.IsAdding
+                        prop.onClick (fun _ -> dispatch (Find_similar_in_rawg vm.Name))
+                        prop.text "Find in RAWG"
+                    ]
             | Mediatheca.Client.Pages.GameDetail.State.FindInRawg ->
                 Daisy.button.button [
                     button.primary

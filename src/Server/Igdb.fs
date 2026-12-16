@@ -330,3 +330,99 @@ module Igdb =
                             | Error e -> return Error (IgdbHttpError (200, $"unreadable external_games response: {e}"))
                             | Ok mapping -> return Ok (kept |> List.map (fun e -> e, Map.tryFind e.Id mapping))
         }
+
+    // ── games-ff2bb: add a game from IGDB ──
+
+    /// The IGDB fields an IGDB-sourced game creation needs. Image fields are
+    /// IGDB `image_id`s, never URLs: the server downloads them into the local
+    /// image cache.
+    type IgdbGameDetails = {
+        Name: string
+        ReleaseYear: int option
+        Summary: string
+        Genres: string list
+        CoverImageId: string option
+        ArtworkImageIds: string list
+        ScreenshotImageIds: string list
+        WebsiteUrl: string option
+    }
+
+    /// IGDB `website_type` id of the official site.
+    let private officialWebsiteType = 1
+
+    let gameDetailsBody (igdbId: int) : string =
+        $"fields name, first_release_date, summary, genres.name, cover.image_id, artworks.image_id, screenshots.image_id, websites.url, websites.type; where id = {igdbId}; limit 1;"
+
+    let decodeGameDetails (json: string) : Result<IgdbGameDetails option, string> =
+        let imageId = Decode.field "image_id" Decode.string
+        let website =
+            Decode.object (fun get ->
+                get.Optional.Field "url" Decode.string,
+                get.Optional.Field "type" Decode.int)
+        let game : Decoder<IgdbGameDetails> =
+            Decode.object (fun get ->
+                let websites = get.Optional.Field "websites" (Decode.list website) |> Option.defaultValue []
+                { Name = get.Optional.Field "name" Decode.string |> Option.defaultValue ""
+                  ReleaseYear = get.Optional.Field "first_release_date" Decode.int64 |> Option.map yearOfUnix
+                  Summary = get.Optional.Field "summary" Decode.string |> Option.defaultValue ""
+                  Genres =
+                    get.Optional.Field "genres" (Decode.list (Decode.field "name" Decode.string))
+                    |> Option.defaultValue []
+                  CoverImageId = get.Optional.Field "cover" imageId
+                  ArtworkImageIds = get.Optional.Field "artworks" (Decode.list imageId) |> Option.defaultValue []
+                  ScreenshotImageIds = get.Optional.Field "screenshots" (Decode.list imageId) |> Option.defaultValue []
+                  WebsiteUrl =
+                    websites
+                    |> List.tryPick (fun (url, t) ->
+                        match url, t with
+                        | Some u, Some ty when ty = officialWebsiteType -> Some u
+                        | _ -> None) })
+        Decode.fromString (Decode.list game) json
+        |> Result.map List.tryHead
+
+    let fetchGameDetails (httpClient: HttpClient) (cache: TokenCache) (throttle: Throttle) (config: IgdbConfig) (igdbId: int)
+        : Async<Result<IgdbGameDetails option, IgdbError>> =
+        async {
+            match! throttle.Run(fun () -> post httpClient cache config "games" (gameDetailsBody igdbId)) with
+            | Error e -> return Error e
+            | Ok json ->
+                match decodeGameDetails json with
+                | Error e -> return Error (IgdbHttpError (200, $"unreadable game response: {e}"))
+                | Ok details -> return Ok details
+        }
+
+    let coverDownloadUrl (imageId: string) : string =
+        $"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/{imageId}.jpg"
+
+    let backdropDownloadUrl (imageId: string) : string =
+        $"https://images.igdb.com/igdb/image/upload/t_1080p/{imageId}.jpg"
+
+    let private downloadTo (httpClient: HttpClient) (url: string) (ref: string) (imageBasePath: string) : Async<string option> =
+        async {
+            try
+                let! response = httpClient.GetAsync(url) |> Async.AwaitTask
+                if response.IsSuccessStatusCode then
+                    let! bytes = response.Content.ReadAsByteArrayAsync() |> Async.AwaitTask
+                    let destPath = System.IO.Path.Combine(imageBasePath, ref)
+                    let dir = System.IO.Path.GetDirectoryName(destPath)
+                    if not (System.IO.Directory.Exists dir) then
+                        System.IO.Directory.CreateDirectory dir |> ignore
+                    System.IO.File.WriteAllBytes(destPath, bytes)
+                    return Some ref
+                else
+                    return None
+            with _ ->
+                return None
+        }
+
+    /// Cover -> `posters/game-{slug}.jpg`; `None` when absent or failed.
+    let downloadCover (httpClient: HttpClient) (details: IgdbGameDetails) (slug: string) (imageBasePath: string) : Async<string option> =
+        match details.CoverImageId with
+        | Some id -> downloadTo httpClient (coverDownloadUrl id) $"posters/game-{slug}.jpg" imageBasePath
+        | None -> async { return None }
+
+    /// First artwork, else first screenshot -> `backdrops/game-{slug}.jpg`.
+    let downloadBackdrop (httpClient: HttpClient) (details: IgdbGameDetails) (slug: string) (imageBasePath: string) : Async<string option> =
+        match List.tryHead details.ArtworkImageIds |> Option.orElse (List.tryHead details.ScreenshotImageIds) with
+        | Some id -> downloadTo httpClient (backdropDownloadUrl id) $"backdrops/game-{slug}.jpg" imageBasePath
+        | None -> async { return None }

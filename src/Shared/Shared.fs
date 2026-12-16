@@ -1472,6 +1472,14 @@ type AddGameFromSteamRequest = {
     SkipDuplicateCheck: bool
 }
 
+/// Request for `addGameFromIgdb` (games-ff2bb — the Similar games preview's
+/// "Add to library" for an IGDB entry without a Steam appId). Only the IGDB
+/// id: the server fetches name/year/genres/summary/images itself.
+type AddGameFromIgdbRequest = {
+    IgdbId: int
+    SkipDuplicateCheck: bool
+}
+
 // Dashboard Tabs (continued — types that reference MovieListItem / SeriesListItem / GameListItem)
 
 type DashboardMoviesTab = {
@@ -2115,6 +2123,9 @@ type IMediathecaApi = {
     /// import action. Returns the same `AddGameOutcome` as `addGame` so the
     /// duplicate-prompt flow is shared.
     addGameFromSteam: AddGameFromSteamRequest -> Async<Result<AddGameOutcome, string>>
+    /// games-ff2bb: creates a game from IGDB data (`Add_game` + `Set_igdb_id`,
+    /// RawgId = None). Same `AddGameOutcome` duplicate-prompt flow.
+    addGameFromIgdb: AddGameFromIgdbRequest -> Async<Result<AddGameOutcome, string>>
     removeGame: string -> Async<Result<unit, string>>
     getGames: unit -> Async<GameListItem list>
     getGameDetail: string -> Async<GameDetail option>
