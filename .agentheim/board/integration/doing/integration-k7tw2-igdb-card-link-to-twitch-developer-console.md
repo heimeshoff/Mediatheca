@@ -1,7 +1,7 @@
 ---
 id: integration-k7tw2
 title: IGDB settings card links to the Twitch developer console where the client id and secret are created
-status: todo
+status: doing
 type: feature
 context: integration
 created: 2026-12-17

@@ -5,6 +5,14 @@ Newest entries on top.
 
 ---
 
+## 2026-12-17 14:09 -- Batch started: [integration-k7tw2]
+
+**Type:** Work / Batch start
+**Tasks:** integration-k7tw2 - IGDB settings card links to the Twitch developer console where the client id and secret are created
+**Parallel:** no (1 worker)
+
+---
+
 ## 2026-12-17 14:02 -- Modeling / Captured: integration-k7tw2 - IGDB settings card links to the Twitch developer console where the client id and secret are created
 
 **Type:** Modeling / Capture

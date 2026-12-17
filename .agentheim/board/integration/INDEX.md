@@ -11,18 +11,18 @@ research touching this BC, and concept synthesis pages.
 
 <!-- task-counts:start -->
 - **Backlog:** 0
-- **Todo:** 1
-- **Doing:** 0
+- **Todo:** 0
+- **Doing:** 1
 - **Done:** 42
 <!-- task-counts:end -->
 
 ### Todo
 <!-- todo-list:start -->
-- **integration-k7tw2** — IGDB settings card links to the Twitch developer console where the client id and secret are created (feature) — `todo/integration-k7tw2-igdb-card-link-to-twitch-developer-console.md`
 <!-- todo-list:end -->
 
 ### Doing
 <!-- doing-list:start -->
+- **integration-k7tw2** — IGDB settings card links to the Twitch developer console where the client id and secret are created (feature) — `doing/integration-k7tw2-igdb-card-link-to-twitch-developer-console.md`
 <!-- no tasks in doing -->
 <!-- doing-list:end -->
 
