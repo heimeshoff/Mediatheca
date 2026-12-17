@@ -5,6 +5,15 @@ Newest entries on top.
 
 ---
 
+## 2026-12-17 14:02 -- Modeling / Captured: integration-k7tw2 - IGDB settings card links to the Twitch developer console where the client id and secret are created
+
+**Type:** Modeling / Capture
+**BC:** integration
+**Filed to:** todo
+**Summary:** IGDB settings card gets a link to the Twitch developer console where its client id and secret are created, matching the TMDB/RAWG/Steam cards.
+
+---
+
 ## 2026-12-16 18:36 -- Work session ended
 
 **Type:** Work / Session end
