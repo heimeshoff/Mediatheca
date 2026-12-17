@@ -2062,7 +2062,16 @@ let private igdbDetail (model: Model) (dispatch: Msg -> unit) =
         prop.children [
             Html.p [
                 prop.className "text-base-content/70 mb-4 text-sm"
-                prop.text "Optional. A Twitch developer application's client id and secret unlock IGDB as a similar-games source."
+                prop.children [
+                    Html.text "Optional. A Twitch developer application's client id and secret unlock IGDB as a similar-games source. Create or manage them in the "
+                    Html.a [
+                        prop.href "https://dev.twitch.tv/console/apps/2sx3kbjl7m3l0nzdp4e1prmzhy0esk"
+                        prop.target "_blank"
+                        prop.className "link link-primary"
+                        prop.text "Twitch developer console"
+                    ]
+                    Html.text "."
+                ]
             ]
             Html.div [
                 prop.className "form-control mb-4"

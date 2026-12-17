@@ -12,8 +12,8 @@ research touching this BC, and concept synthesis pages.
 <!-- task-counts:start -->
 - **Backlog:** 0
 - **Todo:** 0
-- **Doing:** 1
-- **Done:** 42
+- **Doing:** 0
+- **Done:** 43
 <!-- task-counts:end -->
 
 ### Todo
@@ -22,12 +22,12 @@ research touching this BC, and concept synthesis pages.
 
 ### Doing
 <!-- doing-list:start -->
-- **integration-k7tw2** — IGDB settings card links to the Twitch developer console where the client id and secret are created (feature) — `doing/integration-k7tw2-igdb-card-link-to-twitch-developer-console.md`
 <!-- no tasks in doing -->
 <!-- doing-list:end -->
 
 ### Done (current-month entries live; older months archived verbatim under `done-archive/` — kept for prior-art search, ADR-0039 convention)
 <!-- done-list:start -->
+- **integration-k7tw2** — IGDB settings card links to the Twitch developer console where the client id and secret are created (feature) — `done/integration-k7tw2-igdb-card-link-to-twitch-developer-console.md`
 - **integration-h4wq8** — Resolve a game's IGDB id via RomM's hasheous_id when RomM has no igdb_id and the name search fails (spike) — `done/integration-h4wq8-igdb-id-via-hasheous.md`
 - **integration-z7qyc** — IGDB similar games — resolve year-less, ROM-named games and stop caching unresolved ids (bug) — `done/integration-z7qyc-igdb-similar-games-resolve-yearless-rom-names.md`
 - **integration-sk80c** — IGDB similar-games adapter — non-Steam games get a cached similar-games list from IGDB, resolved via RomM's igdb_id or a strict name + year search, stored as IgdbId on the Game, with the game itself and its duplicates filtered out (feature) — `done/integration-sk80c-igdb-similar-games-adapter-igdbid-resolution-cache.md`

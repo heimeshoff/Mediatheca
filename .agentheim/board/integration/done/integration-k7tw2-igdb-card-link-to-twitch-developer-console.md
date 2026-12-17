@@ -1,7 +1,7 @@
 ---
 id: integration-k7tw2
 title: IGDB settings card links to the Twitch developer console where the client id and secret are created
-status: doing
+status: done
 type: feature
 context: integration
 created: 2026-12-17
@@ -40,3 +40,7 @@ a similar-games source. Create or manage them in the [Twitch developer console].
 - Single-user app, so linking straight to the builder's own Twitch app (as given) is intended.
   If a generic entry point is ever wanted, `https://dev.twitch.tv/console/apps` is the app list.
 - Prior art: integration-trwd7 built the card (credentials masked, Save + Test connection).
+
+## Outcome
+
+`igdbDetail` in `src/Client/Pages/Settings/Views.fs` now renders the intro as text plus an `Html.a` (href `https://dev.twitch.tv/console/apps/2sx3kbjl7m3l0nzdp4e1prmzhy0esk`, `target=_blank`, `link link-primary`), matching the RAWG/TMDB cards. It sits in the always-shown intro paragraph. `npm run build` succeeds.

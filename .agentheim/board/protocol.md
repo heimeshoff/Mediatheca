@@ -5,6 +5,19 @@ Newest entries on top.
 
 ---
 
+## 2026-12-17 14:13 -- Task verified and completed: integration-k7tw2 - IGDB settings card links to the Twitch developer console where the client id and secret are created
+
+**Type:** Work / Task completion
+**Task:** integration-k7tw2 - IGDB settings card links to the Twitch developer console where the client id and secret are created
+**Summary:** IGDB settings card links to the Twitch developer console where the client id and secret are created
+**Duration:** 6m
+**Verification:** PASS (iteration 1)
+**Files changed:** 1
+**Tests added:** 0
+**ADRs written:** none
+
+---
+
 ## 2026-12-17 14:09 -- Batch started: [integration-k7tw2]
 
 **Type:** Work / Batch start
